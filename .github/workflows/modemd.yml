@@ -1,0 +1,27 @@
+name: 7Ktel native build and tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  alpine-aarch64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test on Alpine aarch64
+        uses: docker://alpine:3.24
+        with:
+          entrypoint: /bin/sh
+          args: -c "apk add --no-cache build-base python3 && make clean check all && file build/7ktel build/7ktel-modemd && mkdir -p dist && cp build/7ktel build/7ktel-modemd dist/ && tar -czf 7ktel-alpine-aarch64.tar.gz -C dist ."
+      - name: Upload ARM64 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7ktel-alpine-aarch64
+          path: 7ktel-alpine-aarch64.tar.gz
+          if-no-files-found: error
