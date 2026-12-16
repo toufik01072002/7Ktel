@@ -29,11 +29,11 @@ These are the target environment details, not a claim that every modem interface
 
 ## Non-goals and system boundaries
 
-7Ktel is an **add-on**, not an operating-system replacement. It must not reconfigure unrelated Alpine services or modify the boot chain, kernel, initramfs, UEFI or device partitions.
+7Ktel is an **add-on**, not an operating-system replacement. Alpine runs natively on the A20; Android is fully shut down during the target Alpine boot. 7Ktel must not modify Android partitions or the boot chain, kernel, initramfs, UEFI or unrelated device configuration.
 
-In particular, it must never modify Android host networking or Android RIL services. Mobile-data configuration inside Alpine is within 7Ktel's scope, but changes to Alpine routes or DNS must be explicit, previewed and reversible. Existing Wi-Fi/Ethernet configuration, general audio services, input devices, framebuffer settings and unrelated applications remain protected.
+Mobile-data configuration inside Alpine is within 7Ktel's scope, but changes to Alpine routes or DNS must be explicit, previewed and reversible. Existing Wi-Fi/Ethernet configuration, general audio services, input devices, framebuffer settings and unrelated applications remain protected. The modem IPC endpoints are reserved exclusively for `7ktel-modemd`; all feature modules must use its protected local API.
 
-See [System boundaries and safety rules](docs/SAFETY-BOUNDARIES.md) and [Architecture](docs/ARCHITECTURE.md).
+See [System boundaries and safety rules](docs/SAFETY-BOUNDARIES.md), [Architecture](docs/ARCHITECTURE.md), and [Exclusive modem ownership](docs/MODEM-EXCLUSIVE-OWNERSHIP.md).
 
 ## Development principles
 
