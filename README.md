@@ -31,7 +31,7 @@ These are the target environment details, not a claim that every modem interface
 
 7Ktel is an **add-on**, not an operating-system replacement. It must not reconfigure unrelated Alpine services or modify the boot chain, kernel, initramfs, UEFI or device partitions.
 
-In particular, it must not silently change global DNS, default routes, /etc/network/interfaces, Wi-Fi configuration, general audio services, input devices, framebuffer settings or other applications.
+In particular, it must never modify Android host networking or Android RIL services. Mobile-data configuration inside Alpine is within 7Ktel's scope, but changes to Alpine routes or DNS must be explicit, previewed and reversible. Existing Wi-Fi/Ethernet configuration, general audio services, input devices, framebuffer settings and unrelated applications remain protected.
 
 See [System boundaries and safety rules](docs/SAFETY-BOUNDARIES.md) and [Architecture](docs/ARCHITECTURE.md).
 
@@ -49,7 +49,7 @@ See [System boundaries and safety rules](docs/SAFETY-BOUNDARIES.md) and [Archite
 
 The architecture is documented separately and may evolve after the modem-interface audit. Initial areas include daemon/API, modem transport, SIM, calls, audio, SMS, USSD, connectivity, configuration, tests and Alpine packaging.
 
-## Current limitations
+## Current implementation\n\nThe current command-line utility provides read-only modem inventory (`7ktel status`) and a read-only process/file-descriptor ownership audit for the RIL nodes (`7ktel ownership`). The latter inspects `/proc` symlinks only; it does not open or read modem devices. An offline SIPC5 link-header parser is covered by synthetic unit tests.\n\nBuild and smoke tests are configured in GitHub Actions using Alpine Linux. A successful CI build does not yet establish AArch64 deployment or live modem compatibility.\n\n## Current limitations
 
 - VoLTE support is unknown and must not be assumed.
 - LTE data capability does not imply LTE voice capability.
