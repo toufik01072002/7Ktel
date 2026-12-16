@@ -83,3 +83,22 @@ Do not dump environment variables or command-line secrets into logs.
   device-manager/service mechanism and rollback are established.
 - Do not disable unrelated network, audio, or OpenRC services.
 - A CI build is not proof of hardware compatibility or successful handover.
+
+## OpenRC and binary inspection (2026-12-16)
+
+A further read-only inspection established:
+
+- /etc/init.d/a20-telephony launches /usr/bin/a20-telephony-daemon in the background.
+- Its pidfile is /run/a20-telephony.pid; stdout and stderr are directed to /var/log/a20-telephony.log.
+- The service is linked into the default runlevel.
+- Its start_pre() creates runtime/log/state directories, attempts setenforce 0, runs pkill -f a20-modem, runs killall rild, then sleeps for one second.
+- The rc-service status check warned that OpenRC did not boot this system. Its reported status is therefore not reliable. Do not create /run/openrc/softlevel merely to suppress this warning.
+- The daemon is an AArch64 PIE ELF executable, dynamically linked against musl. Its observed dependencies include /usr/lib/libsamsung-ipc.so.0, /usr/lib/libasound.so.2, /usr/lib/libcrypto.so.3, and /usr/local/lib/fix_faccessat.so.
+
+### Consequences
+
+The legacy OpenRC start hook has system-wide side effects and is not safe to reuse as a 7Ktel migration mechanism. In particular, it may disable SELinux and terminate processes by name, including rild. Do not invoke the legacy service's start/restart path during discovery, and do not copy its start_pre() behavior into 7Ktel.
+
+The presence of libsamsung-ipc.so.0 is a lead for source and ABI investigation only. It does not establish that the library supports this device's s327ap modem, Eureka R24U SIPC5 transport, SIM, SMS, voice, USSD, or data features. Identify the exact library build, exported symbols, and daemon-to-library calls before considering reuse.
+
+The OpenRC status warning does not contradict the observed running daemon and open file descriptors: the process may have been launched outside a currently functioning OpenRC supervision context. Do not infer service state from that status command.
