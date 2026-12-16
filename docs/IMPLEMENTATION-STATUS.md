@@ -46,8 +46,12 @@ Documented in docs/RESEARCH-VENDOR-RIL.md:
 - exclusive-reader and Android-RIL handover requirements;
 - evidence required before implementing command codecs.
 
+Implemented in this milestone:
+- read-only `7ktel ownership` command that inspects `/proc/<pid>/fd` symlinks
+  for `umts_ipc0` and `umts_ipc1` without opening either modem node;
+- smoke test for the ownership-audit safety contract.
+
 Still not implemented:
-- runtime process/fd ownership audit;
 - vendor RIL command codec;
 - live RIL daemon or modem I/O.
 
