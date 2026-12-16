@@ -10,11 +10,20 @@ e1b8464bb29ce5bcb9d52bfcfc71bc2563e12563:
 - drivers/misc/modem_v1/include/sbd.h
 - drivers/misc/modem_v1/modem_main.c
 
+The same four source paths were fetched directly from the user's own
+Eureka-Kernel R24U branch. Their Git blob IDs match the reviewed upstream
+commit exactly:
+
+- sipc5.h: 957b1f77678bf0d79050e8cc2eec8e6397cb1127
+- modem_io_device.c: 762ebd5c40fa8019e4962e2393c5f61667000725
+- sbd.h: b0d3a41a444cb847a2f7363be5cabefa84f64cdb
+- modem_main.c: 73e9ac31d0a02dffc7547511d1fda4e5bbfa18b2
+
 The A205W runtime audit independently reports a platform device bound to
 mif_sipc5, mif,ipc_version = 0x32, umts_ipc0, umts_ipc1, and rmnet0..rmnet7.
-The reviewed public source is a useful baseline, but is not yet proof that
-every detail matches the exact R24U build installed on this phone. Compare
-these definitions with the exact R24U source revision before live transport.
+This confirms that the reviewed protocol definitions are present in the
+user's R24U branch. A final build-commit identity check is still useful
+before enabling any live modem transport.
 
 ## SIPC5 link header verified in kernel source
 
