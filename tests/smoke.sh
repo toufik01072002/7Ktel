@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 bin="${1:-./build/7ktel}"
-"$bin" version | grep -q '^7Ktel 0.3.0$'
+"$bin" version | grep -q '^7Ktel 0.4.0$'
 "$bin" status > /tmp/7ktel-smoke.out
 grep -q 'read-only modem inventory' /tmp/7ktel-smoke.out
 grep -q 'Safety: no modem node opened' /tmp/7ktel-smoke.out
