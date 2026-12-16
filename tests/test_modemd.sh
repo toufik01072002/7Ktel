@@ -30,6 +30,13 @@ def request(payload):
     data = s.recv(1024).decode()
     s.close()
     return data
+# A silent client must not hold the single-threaded daemon indefinitely.
+idle = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+idle.settimeout(4)
+idle.connect(path)
+timeout_data = idle.recv(1024).decode()
+idle.close()
+assert '"error":"request_timeout"' in timeout_data, timeout_data
 data = request(b"7KTEL/1 status\n")
 assert '"api_version":"1"' in data, data
 assert '"service":"7ktel-modemd"' in data, data
