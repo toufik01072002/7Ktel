@@ -1,4 +1,8 @@
 #include <arpa/inet.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <limits.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <stdio.h>
@@ -116,6 +120,134 @@ static void show_network(void)
         show_addresses(name);
         putchar('\n');
     }
+}
+
+
+static int is_pid_name(const char *name)
+{
+    const unsigned char *p = (const unsigned char *)name;
+    if (!*p) return 0;
+    while (*p) {
+        if (!isdigit(*p)) return 0;
+        ++p;
+    }
+    return 1;
+}
+
+static void read_process_name(const char *pid_path, char *name, size_t cap)
+{
+    char path[PATH_MAX];
+    FILE *fp;
+    snprintf(path, sizeof(path), "%s/comm", pid_path);
+    fp = fopen(path, "r");
+    if (!fp) {
+        snprintf(name, cap, "?");
+        return;
+    }
+    if (!fgets(name, (int)cap, fp))
+        snprintf(name, cap, "?");
+    fclose(fp);
+    name[strcspn(name, "\\r\\n")] = '\\0';
+}
+
+static int is_target_ipc(const char *target)
+{
+    static const char *const nodes[] = {
+        "/dev/umts_ipc0", "/dev/umts_ipc1"
+    };
+    size_t i;
+    for (i = 0; i < sizeof(nodes) / sizeof(nodes[0]); ++i) {
+        size_t n = strlen(nodes[i]);
+        if (strncmp(target, nodes[i], n) == 0 &&
+            (target[n] == '\\0' ||
+             strcmp(target + n, " (deleted)") == 0))
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * This audit only enumerates /proc and resolves fd symlinks. It never opens
+ * /dev/umts_ipc0 or /dev/umts_ipc1 and never reads or consumes modem data.
+ */
+static void show_ownership(void)
+{
+    DIR *proc = opendir("/proc");
+    struct dirent *pe;
+    unsigned int matches = 0;
+    unsigned int inaccessible = 0;
+
+    puts("7Ktel — read-only RIL ownership audit");
+    puts("Targets: /dev/umts_ipc0 and /dev/umts_ipc1");
+    puts("Method: inspect /proc/<pid>/fd symlinks only");
+
+    if (!proc) {
+        puts("Result: /proc unavailable");
+        return;
+    }
+
+    while ((pe = readdir(proc)) != NULL) {
+        char pid_path[PATH_MAX];
+        char comm[128];
+        DIR *fds;
+        struct dirent *fe;
+
+        if (!is_pid_name(pe->d_name))
+            continue;
+        if (snprintf(pid_path, sizeof(pid_path), "/proc/%s", pe->d_name)
+            >= (int)sizeof(pid_path))
+            continue;
+
+        read_process_name(pid_path, comm, sizeof(comm));
+        {
+            char fd_path[PATH_MAX];
+            if (snprintf(fd_path, sizeof(fd_path), "%s/fd", pid_path)
+                >= (int)sizeof(fd_path))
+                continue;
+            fds = opendir(fd_path);
+        }
+        if (!fds) {
+            ++inaccessible;
+            continue;
+        }
+
+        while ((fe = readdir(fds)) != NULL) {
+            char link_path[PATH_MAX];
+            char target[PATH_MAX];
+            ssize_t n;
+
+            if (fe->d_name[0] == '.')
+                continue;
+            if (snprintf(link_path, sizeof(link_path), "%s/%s",
+                         pid_path, "fd") >= (int)sizeof(link_path))
+                continue;
+            {
+                size_t used = strlen(link_path);
+                if (snprintf(link_path + used, sizeof(link_path) - used,
+                             "/%s", fe->d_name) >=
+                    (int)(sizeof(link_path) - used))
+                    continue;
+            }
+            n = readlink(link_path, target, sizeof(target) - 1);
+            if (n < 0)
+                continue;
+            target[n] = '\\0';
+            if (is_target_ipc(target)) {
+                printf("pid=%s comm=%s fd=%s target=%s\\n",
+                       pe->d_name, comm, fe->d_name, target);
+                ++matches;
+            }
+        }
+        closedir(fds);
+    }
+    closedir(proc);
+
+    if (!matches)
+        puts("No visible process currently holds either IPC node.");
+    printf("Matching descriptors: %u\\n", matches);
+    printf("Process fd directories not inspected: %u\\n", inaccessible);
+    puts("Caution: no match is not proof that a service cannot open a node later.");
+    puts("Safety: modem nodes were not opened; no modem data was read.");
 }
 
 static void status(void)
