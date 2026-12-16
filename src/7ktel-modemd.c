@@ -10,9 +10,10 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#define VERSION "0.1.0"
+#define VERSION "0.2.0"
+#define API_VERSION "1"
 #define DEFAULT_SOCKET "/run/7ktel/modemd.sock"
-#define REQUEST_MAX 256
+#define REQUEST_MAX 128
 
 static volatile sig_atomic_t stopping;
 
@@ -21,7 +22,8 @@ static void on_signal(int sig) { (void)sig; stopping = 1; }
 static int safe_socket_path(const char *path)
 {
     struct stat st;
-    if (!path || path[0] != '/' || strlen(path) >= sizeof(((struct sockaddr_un *)0)->sun_path)) {
+    if (!path || path[0] != '/' ||
+        strlen(path) >= sizeof(((struct sockaddr_un *)0)->sun_path)) {
         fprintf(stderr, "socket path must be absolute and shorter than sun_path\n");
         return -1;
     }
@@ -36,23 +38,62 @@ static int safe_socket_path(const char *path)
     return 0;
 }
 
+static void send_error(int fd, const char *error)
+{
+    char response[160];
+    int n = snprintf(response, sizeof(response),
+                     "{\"api_version\":\"%s\",\"error\":\"%s\","
+                     "\"hardware_access\":false}\n", API_VERSION, error);
+    if (n > 0 && (size_t)n < sizeof(response))
+        (void)send(fd, response, (size_t)n, MSG_NOSIGNAL);
+}
+
 static void reply(int fd, const char *request)
 {
     const char *response;
-    if (strcmp(request, "status") == 0)
-        response = "{\"service\":\"7ktel-modemd\",\"version\":\""
-                   VERSION "\",\"mode\":\"simulation\",\"hardware_access\":false,"
-                   "\"transport\":\"not_initialized\"}\n";
-    else if (strcmp(request, "version") == 0)
-        response = "{\"version\":\"" VERSION "\"}\n";
+    if (strcmp(request, "7KTEL/1 status") == 0)
+        response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
+                   "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
+                   "\"hardware_access\":false,\"transport\":\"not_initialized\"}\n";
+    else if (strcmp(request, "7KTEL/1 version") == 0)
+        response = "{\"api_version\":\"1\",\"version\":\"" VERSION "\","
+                   "\"hardware_access\":false}\n";
+    else if (strncmp(request, "7KTEL/", 6) != 0)
+        send_error(fd, "invalid_request");
     else
-        response = "{\"error\":\"unsupported_request\",\"hardware_access\":false}\n";
-    (void)send(fd, response, strlen(response), MSG_NOSIGNAL);
+        send_error(fd, "unsupported_request");
+    if (strcmp(request, "7KTEL/1 status") == 0 ||
+        strcmp(request, "7KTEL/1 version") == 0)
+        (void)send(fd, response, strlen(response), MSG_NOSIGNAL);
+}
+
+static void handle_client(int fd)
+{
+    char request[REQUEST_MAX + 1];
+    size_t used = 0;
+    int complete = 0;
+    while (used < REQUEST_MAX) {
+        char c;
+        ssize_t n = recv(fd, &c, 1, 0);
+        if (n == 0) break;
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return;
+        }
+        if (c == '\n') { complete = 1; break; }
+        if (c != '\r') request[used++] = c;
+    }
+    if (!complete) {
+        send_error(fd, used == REQUEST_MAX ? "request_too_large" : "incomplete_request");
+        return;
+    }
+    request[used] = '\0';
+    reply(fd, request);
 }
 
 static int serve(const char *path)
 {
-    int server = -1;
+    int server;
     struct sockaddr_un addr;
     struct sigaction sa;
     mode_t old_mask;
@@ -60,7 +101,6 @@ static int serve(const char *path)
     if (safe_socket_path(path) != 0) return 2;
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (server < 0) { perror("socket"); return 1; }
-
     memset(&addr, 0, sizeof(addr));
     addr.sun_family = AF_UNIX;
     memcpy(addr.sun_path, path, strlen(path) + 1);
@@ -78,9 +118,9 @@ static int serve(const char *path)
     sigemptyset(&sa.sa_mask);
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
+    fprintf(stderr, "7ktel-modemd %s API v%s on %s (simulation; hardware disabled)\n",
+            VERSION, API_VERSION, path);
 
-    fprintf(stderr, "7ktel-modemd %s listening on %s (simulation; hardware disabled)\n",
-            VERSION, path);
     while (!stopping) {
         int client = accept4(server, NULL, NULL, SOCK_CLOEXEC);
         if (client < 0) {
@@ -88,15 +128,7 @@ static int serve(const char *path)
             if (stopping) break;
             perror("accept"); break;
         }
-        {
-            char request[REQUEST_MAX];
-            ssize_t n = recv(client, request, sizeof(request) - 1, 0);
-            if (n > 0) {
-                request[n] = '\0';
-                request[strcspn(request, "\r\n")] = '\0';
-                reply(client, request);
-            }
-        }
+        handle_client(client);
         close(client);
     }
     close(server);
@@ -109,10 +141,10 @@ int main(int argc, char **argv)
     const char *path = DEFAULT_SOCKET;
     int i, run = 0;
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        puts("7ktel-modemd " VERSION); return 0;
+        puts("7ktel-modemd " VERSION " (API v" API_VERSION ")"); return 0;
     }
     if (argc == 2 && strcmp(argv[1], "--check") == 0) {
-        puts("7ktel-modemd " VERSION ": build/runtime checks passed; hardware access disabled");
+        puts("7ktel-modemd " VERSION ": checks passed; API v1; hardware disabled");
         return 0;
     }
     for (i = 1; i < argc; ++i) {
