@@ -1,57 +1,53 @@
-# 7ktel-modemd: initial implementation
+# 7ktel-modemd: API v1 foundation
 
-## Current milestone
+## Current implementation
 
-This is the independent daemon foundation. It is intentionally a **simulation-only**
-service. It does not open, read, write, poll, or issue ioctls on any modem node.
+The independent daemon remains simulation-only. It does not open, read, write,
+poll, or issue ioctls on modem device nodes. No legacy daemon is stopped or
+modified, and no modem control command exists.
 
-## Build
-
-```sh
-make
-make check
-```
-
-The dedicated GitHub Actions workflow builds inside Alpine 3.24 on a native
-ARM64 runner and publishes the two binaries as an artifact.
-
-## Run a local simulation
-
-Create the runtime directory first, then:
+The daemon exposes a local Unix-domain stream socket, defaulting to
+`/run/7ktel/modemd.sock`. Create the parent directory before starting it:
 
 ```sh
 mkdir -p /run/7ktel
 /usr/bin/7ktel-modemd --serve
 ```
 
-The default API socket is `/run/7ktel/modemd.sock`. A different absolute
-socket path can be supplied with `--socket`. The socket is created with mode
-0660. Existing paths are never replaced. The daemon removes the socket it
-created when it exits normally.
+The socket is created with mode 0660. Existing paths are never replaced.
+Only one request is handled per connection.
 
-The initial newline-delimited request vocabulary is deliberately small:
+## API v1 wire format
 
-- `status`: returns daemon version, simulation mode and hardware-disabled state.
-- `version`: returns the daemon version.
-- Any other request returns `unsupported_request`.
+Requests are UTF-8/ASCII command lines terminated by one newline. The maximum
+request payload is 128 bytes, excluding the newline. The protocol prefix is
+mandatory:
 
-This is a temporary development API, not yet a stable public protocol.
-No control command is implemented.
+- `7KTEL/1 status\n`
+- `7KTEL/1 version\n`
 
-## Safety properties
+Responses are one-line JSON objects terminated by newline and include
+`api_version: "1"`. Unknown commands return `unsupported_request`;
+oversized or incomplete requests fail closed. No raw modem transport,
+arbitrary ioctl, power, reset, firmware, crash, or dump operation is exposed.
 
-- The source contains no modem device path and no modem open/read/write/ioctl.
-- No legacy service is stopped, signalled, or modified.
-- No OpenRC service file is installed or enabled.
-- No network interface, route, DNS, audio service, or mixer is changed.
-- The daemon refuses to replace an existing socket path.
-- The test suite verifies the simulation response and socket permissions.
+The CLI can query the daemon without accessing modem endpoints:
 
-## Next engineering steps
+```sh
+7ktel daemon-status
+7ktel daemon-status /run/7ktel/modemd.sock
+```
 
-1. Validate build and tests on the native ARM64 GitHub runner.
-2. Define a versioned, length-bounded local API and client authentication policy.
-3. Add a transport abstraction and offline SIPC5/SBD tests without hardware access.
-4. Audit Eureka R24U transport behavior and ownership semantics.
-5. Only after review, implement a separate opt-in hardware backend with fail-closed
-   ownership checks and explicit handover. Do not enable it by default.
+## Client and privilege boundary
+
+The socket is not world-writable. Mode 0660 is a filesystem permission
+boundary, not a complete authorization design. Before installation, the
+dedicated group and OpenRC service account must be designed and tested.
+No client other than the daemon may ever access modem device nodes.
+
+## Validation
+
+GitHub Actions builds under Alpine 3.24. Tests exercise API versioning,
+status response, unsupported commands, request-size limits, and socket mode.
+Passing tests validate the simulator and local protocol only; they do not
+validate modem hardware or authorize live transport.
