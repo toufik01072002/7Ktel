@@ -245,6 +245,7 @@ static void show_ownership(void)
     closedir(proc);
     if (!matches) puts("No visible process currently holds either IPC node.");
     printf("Matching descriptors: %u\nProcess fd directories not inspected: %u\n", matches, inaccessible);
+    puts("Safety: modem nodes were not opened.");
     puts("Caution: no match is not proof that a service cannot open a node later.");
 }
 
