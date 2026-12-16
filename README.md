@@ -1,0 +1,62 @@
+# 7Ktel
+
+**Standalone telephony and mobile-connectivity stack for the Samsung Galaxy A20 SM-A205W running Alpine Linux.**
+
+7Ktel is an independent userspace project intended to provide SIM, modem, voice-call, SMS, USSD and mobile-data management on the target device.
+
+> **Status: design and hardware-validation phase.** No telephony feature is declared operational until it has passed tests on the actual SM-A205W hardware.
+
+## Project goals
+
+- Detect and manage the modem and SIM.
+- Read SIM state and expose PIN/PUK operations only when supported by the modem.
+- Manage network registration, operator information and radio access technology.
+- Provide incoming and outgoing voice-call control.
+- Implement a real bidirectional call-audio path while preserving the existing system audio state.
+- Send and receive SMS, including GSM 03.38 and UCS2 handling.
+- Expose USSD operations where supported.
+- Manage mobile packet data with explicit user activation and isolated network configuration.
+- Offer a local API and, later, a user interface.
+
+## Target platform
+
+- Device: Samsung Galaxy A20 SM-A205W (a20).
+- SoC family: Samsung Exynos 7885 / 7884B platform.
+- Userspace: Alpine Linux 3.24.4, aarch64.
+- Current target kernel: Eureka downstream 4.4.302.
+
+These are the target environment details, not a claim that every modem interface or feature has already been validated.
+
+## Non-goals and system boundaries
+
+7Ktel is an **add-on**, not an operating-system replacement. It must not reconfigure unrelated Alpine services or modify the boot chain, kernel, initramfs, UEFI or device partitions.
+
+In particular, it must not silently change global DNS, default routes, /etc/network/interfaces, Wi-Fi configuration, general audio services, input devices, framebuffer settings or other applications.
+
+See [System boundaries and safety rules](docs/SAFETY-BOUNDARIES.md) and [Architecture](docs/ARCHITECTURE.md).
+
+## Development principles
+
+1. Inspect the real device interfaces before selecting a modem backend.
+2. Separate protocol handling from policy, user interface and hardware access.
+3. Treat modem responses and asynchronous events as authoritative; do not report success before confirmation.
+4. Keep configuration explicit and operator-neutral. APN, SMSC and operator profiles must be configurable.
+5. Make operations reversible and preserve pre-existing system state.
+6. Test parsers and state machines with fixtures before hardware integration.
+7. Distinguish build success, protocol-test success and real-device functionality.
+
+## Planned components
+
+The architecture is documented separately and may evolve after the modem-interface audit. Initial areas include daemon/API, modem transport, SIM, calls, audio, SMS, USSD, connectivity, configuration, tests and Alpine packaging.
+
+## Current limitations
+
+- VoLTE support is unknown and must not be assumed.
+- LTE data capability does not imply LTE voice capability.
+- Voice calls may depend on circuit-switched fallback and modem firmware support.
+- MMS depends on the modem, carrier, APN and additional protocol support.
+- The exact IPC device nodes, message set and supported operations must be verified on the SM-A205W.
+
+## Contributing and validation
+
+Do not add device-specific assumptions without evidence from source inspection, runtime diagnostics or hardware tests. Record the test environment, commands, expected result and observed result. Never include SIM identifiers, phone numbers, authentication secrets or other private subscriber data in logs or issue reports.
