@@ -2,7 +2,7 @@
 set -eu
 BIN="$1"
 "$BIN" --check
-"$BIN" --version | grep -q '^7ktel-modemd 0.1.0$'
+"$BIN" --version | grep -q '^7ktel-modemd 0.2.0 (API v1)$'
 TMP="${TMPDIR:-/tmp}/7ktel-modemd-test-$$.sock"
 LOG="${TMPDIR:-/tmp}/7ktel-modemd-test-$$.log"
 "$BIN" --serve --socket "$TMP" > /dev/null 2>"$LOG" &
@@ -21,21 +21,26 @@ while [ ! -S "$TMP" ]; do
 done
 python3 - "$TMP" <<'PY'
 import socket, sys
-s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-s.connect(sys.argv[1])
-s.sendall(b"status\n")
-data = s.recv(1024).decode()
+path = sys.argv[1]
+def request(payload):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(2)
+    s.connect(path)
+    s.sendall(payload)
+    data = s.recv(1024).decode()
+    s.close()
+    return data
+data = request(b"7KTEL/1 status\n")
+assert '"api_version":"1"' in data, data
 assert '"service":"7ktel-modemd"' in data, data
 assert '"mode":"simulation"' in data, data
 assert '"hardware_access":false' in data, data
-s.close()
-s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-s.connect(sys.argv[1])
-s.sendall(b"enable-modem\n")
-data = s.recv(1024).decode()
+data = request(b"7KTEL/1 enable-modem\n")
 assert '"error":"unsupported_request"' in data, data
-assert '"hardware_access":false' in data, data
-s.close()
+data = request(b"7KTEL/2 status\n")
+assert '"error":"unsupported_request"' in data, data
+data = request(b"x" * 129 + b"\n")
+assert '"error":"request_too_large"' in data, data
 PY
 [ "$(stat -c '%a' "$TMP")" = 660 ]
-echo "7ktel-modemd tests: PASS"
+echo "7ktel-modemd API v1 tests: PASS"
