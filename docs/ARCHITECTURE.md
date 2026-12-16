@@ -2,24 +2,26 @@
 
 ## Purpose and target
 
-7Ktel is a standalone Alpine Linux telephony and mobile-connectivity
-subsystem for the Samsung Galaxy A20 SM-A205W (Exynos 7884B / 7885
-platform family). It runs in Alpine userspace. Android remains the host
-environment and is outside the configuration-management scope.
+7Ktel is a standalone telephony and mobile-connectivity subsystem running
+natively in Alpine Linux on the Samsung Galaxy A20 SM-A205W (Exynos 7884B /
+7885 platform family). Android is fully shut down during this Alpine boot;
+Android RIL is not a runtime modem owner and no Android handover is part of
+the normal operating model.
 
-The architecture is staged: protocol metadata can be parsed offline, but
-no live modem endpoint is used until the exact kernel transport and RIL
-ownership have been verified.
+The architecture is staged: protocol metadata can be parsed offline, but no
+live modem endpoint is used until the exact installed kernel transport and
+the Alpine device state have been verified.
 
 ## Logical components
 
-- **Core daemon (7kteld):** owns approved modem sessions, serializes
-  requests, tracks state, and exposes a restricted local control API.
-- **Transport/backend:** discovers validated modem interfaces and handles
-  framing, message parsing, timeouts, and reconnect behavior.
-- **SIM manager:** SIM presence/readiness and PIN/PUK state.
-- **Network registration manager:** registration state, operator, and
-  radio technology.
+- **Modem daemon (7ktel-modemd):** sole userspace owner of modem IPC handles,
+  serializes transactions, tracks transport state, and exposes a restricted
+  local control API.
+- **Transport/backend:** handles validated IPC endpoints, SIPC5 framing,
+  response/event demultiplexing, timeouts, and reconnect behavior.
+- **SIM manager:** SIM presence/readiness and supported PIN/PUK operations.
+- **Network registration manager:** registration state, operator, and radio
+  technology.
 - **Call manager:** incoming/outgoing call state, answer, reject, and hang-up.
 - **Audio backend:** separate call-audio path, enabled only after hardware
   routing and PCM behavior are demonstrated.
@@ -27,19 +29,25 @@ ownership have been verified.
 - **USSD service:** request/response transactions where supported.
 - **Connectivity manager:** APN profiles, packet-data lifecycle, and Alpine
   interface/address/route/DNS configuration with preview and rollback.
-- **Client/UI:** daemon API client; it must not access modem devices directly.
-- **Alpine packaging:** optional package and OpenRC integration without
+- **Client/UI:** daemon API client; it must never access modem devices directly.
+- **Alpine packaging:** optional package and dedicated OpenRC service without
   replacing unrelated system configuration.
 
-## Host and device ownership
+## Exclusive modem ownership
 
-Only the daemon/backend may own modem device handles. Clients submit
-validated requests over a protected Unix socket.
+Only 7ktel-modemd may open `/dev/umts_ipc0` and `/dev/umts_ipc1`. All other
+7Ktel modules communicate with it through a protected Unix-domain socket.
+The daemon serializes access and exposes typed operations, never raw device
+handles, arbitrary ioctl calls, or unrestricted IPC read/write access.
 
-Android host networking and Android RIL services must not be modified.
-Before live modem access, 7Ktel must prove that Android RIL has released
-the relevant IPC endpoints or that a documented safe broker/handover exists.
-No concurrent competing reader/writer is permitted.
+Android is shut down in the target boot scenario, but 7Ktel must still audit
+all Alpine processes and fail closed if another process already holds an
+endpoint. A private lock prevents duplicate 7Ktel daemon instances; it is
+not, by itself, a system-wide access-control mechanism. Device permissions
+and the actual kernel driver's open semantics must be validated before
+live transport is enabled.
+
+See [Exclusive modem ownership](MODEM-EXCLUSIVE-OWNERSHIP.md).
 
 ## Alpine network configuration
 
@@ -69,12 +77,12 @@ Voice is not complete until bidirectional audio and routing are verified.
 
 Before enabling a production modem backend, document:
 1. Exact installed R24U source revision and driver configuration.
-2. Device nodes, sysfs relationships, and process ownership on target.
+2. Device nodes, sysfs relationships, permissions, and Alpine process ownership.
 3. SIPC5 framing and SBD transport details.
-4. Channel IDs, formats, open/read/write/ioctl semantics.
+4. Channel IDs, formats, open/read/write/ioctl semantics and exclusive-open behavior.
 5. RIL command dialect, transaction IDs, notifications, and error handling.
-6. Safe Android-RIL handover or proof that no Android RIL owns the endpoints.
-7. Sanitized fixtures and a controlled hardware test plan.
+6. Sanitized fixtures and a controlled hardware test plan.
+7. Duplicate-daemon and unauthorized-device-access tests.
 
 ## Build and test layers
 
