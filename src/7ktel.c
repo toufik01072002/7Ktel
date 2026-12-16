@@ -11,7 +11,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#define VERSION "0.2.0"
+#define VERSION "0.3.0"
 #define DT_BASE "/sys/firmware/devicetree/base/mif_pdata"
 
 static int read_value(const char *path, char *out, size_t cap)
@@ -147,7 +147,7 @@ static void read_process_name(const char *pid_path, char *name, size_t cap)
     if (!fgets(name, (int)cap, fp))
         snprintf(name, cap, "?");
     fclose(fp);
-    name[strcspn(name, "\\r\\n")] = '\\0';
+    name[strcspn(name, "\r\n")] = '\0';
 }
 
 static int is_target_ipc(const char *target)
@@ -159,7 +159,7 @@ static int is_target_ipc(const char *target)
     for (i = 0; i < sizeof(nodes) / sizeof(nodes[0]); ++i) {
         size_t n = strlen(nodes[i]);
         if (strncmp(target, nodes[i], n) == 0 &&
-            (target[n] == '\\0' ||
+            (target[n] == '\0' ||
              strcmp(target + n, " (deleted)") == 0))
             return 1;
     }
@@ -189,6 +189,7 @@ static void show_ownership(void)
     while ((pe = readdir(proc)) != NULL) {
         char pid_path[PATH_MAX];
         char comm[128];
+        char fd_path[PATH_MAX];
         DIR *fds;
         struct dirent *fe;
 
@@ -199,13 +200,10 @@ static void show_ownership(void)
             continue;
 
         read_process_name(pid_path, comm, sizeof(comm));
-        {
-            char fd_path[PATH_MAX];
-            if (snprintf(fd_path, sizeof(fd_path), "%s/fd", pid_path)
-                >= (int)sizeof(fd_path))
-                continue;
-            fds = opendir(fd_path);
-        }
+        if (snprintf(fd_path, sizeof(fd_path), "%s/fd", pid_path)
+            >= (int)sizeof(fd_path))
+            continue;
+        fds = opendir(fd_path);
         if (!fds) {
             ++inaccessible;
             continue;
@@ -219,21 +217,15 @@ static void show_ownership(void)
             if (fe->d_name[0] == '.')
                 continue;
             if (snprintf(link_path, sizeof(link_path), "%s/%s",
-                         pid_path, "fd") >= (int)sizeof(link_path))
+                         fd_path, fe->d_name) >= (int)sizeof(link_path))
                 continue;
-            {
-                size_t used = strlen(link_path);
-                if (snprintf(link_path + used, sizeof(link_path) - used,
-                             "/%s", fe->d_name) >=
-                    (int)(sizeof(link_path) - used))
-                    continue;
-            }
+
             n = readlink(link_path, target, sizeof(target) - 1);
             if (n < 0)
                 continue;
-            target[n] = '\\0';
+            target[n] = '\0';
             if (is_target_ipc(target)) {
-                printf("pid=%s comm=%s fd=%s target=%s\\n",
+                printf("pid=%s comm=%s fd=%s target=%s\n",
                        pe->d_name, comm, fe->d_name, target);
                 ++matches;
             }
@@ -244,8 +236,8 @@ static void show_ownership(void)
 
     if (!matches)
         puts("No visible process currently holds either IPC node.");
-    printf("Matching descriptors: %u\\n", matches);
-    printf("Process fd directories not inspected: %u\\n", inaccessible);
+    printf("Matching descriptors: %u\n", matches);
+    printf("Process fd directories not inspected: %u\n", inaccessible);
     puts("Caution: no match is not proof that a service cannot open a node later.");
     puts("Safety: modem nodes were not opened; no modem data was read.");
 }
@@ -267,7 +259,7 @@ static void status(void)
 int main(int argc, char **argv)
 {
     if (argc != 2) {
-        fprintf(stderr, "Usage: %s status|version\n", argv[0]);
+        fprintf(stderr, "Usage: %s status|ownership|version\n", argv[0]);
         return 2;
     }
     if (strcmp(argv[1], "version") == 0) {
@@ -276,6 +268,10 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "status") == 0) {
         status();
+        return 0;
+    }
+    if (strcmp(argv[1], "ownership") == 0) {
+        show_ownership();
         return 0;
     }
     fprintf(stderr, "Unknown command: %s\n", argv[1]);
