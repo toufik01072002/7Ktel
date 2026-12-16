@@ -7,7 +7,7 @@ Implemented:
 - Reads MIF Device Tree properties when exposed by the running kernel.
 - Checks modem device-node presence without opening those nodes.
 - Reports rmnet operstate, carrier, packet counters, and assigned IPs.
-- Does not alter Android host networking or Alpine network configuration.
+- Does not alter Alpine network configuration.
 - GitHub Actions build and smoke-test workflow.
 
 ## Milestone 0.2.0 — offline SIPC5 header parser
@@ -31,7 +31,7 @@ Not implemented:
 - SMS, USSD, voice call control, or call audio.
 - Mobile-data activation or Alpine route/DNS management.
 
-## Milestone 0.3.0 — kernel transport and RIL ownership analysis
+## Milestone 0.3.0 — kernel transport and ownership analysis
 
 Documented in docs/RESEARCH-RIL-SBD.md:
 - misc-device open/release/read/write semantics;
@@ -43,17 +43,32 @@ Documented in docs/RESEARCH-RIL-SBD.md:
 Documented in docs/RESEARCH-VENDOR-RIL.md:
 - A205W RIL channel identities;
 - vendor RIL protocol-generation compatibility gate;
-- exclusive-reader and Android-RIL handover requirements;
 - evidence required before implementing command codecs.
 
 Implemented in this milestone:
-- read-only `7ktel ownership` command that inspects `/proc/<pid>/fd` symlinks
-  for `umts_ipc0` and `umts_ipc1` without opening either modem node;
-- smoke test for the ownership-audit safety contract.
+- read-only `7ktel ownership` command that inspects `/proc/<pid>/fd`
+  symlinks for `umts_ipc0` and `umts_ipc1` without opening either node;
+- smoke test for the ownership-audit safety contract;
+- documented native-Alpine exclusive-owner decision and daemon/client boundary
+  in docs/MODEM-EXCLUSIVE-OWNERSHIP.md.
 
 Still not implemented:
+- `7ktel-modemd` daemon, protected Unix socket, and duplicate-instance lock;
+- system-level device access policy for exclusive ownership;
 - vendor RIL command codec;
 - live RIL daemon or modem I/O.
+
+## Ownership decision
+
+Alpine runs natively on the SM-A205W and Android is fully shut down during
+this boot. 7ktel-modemd is designated as the sole userspace owner of
+`/dev/umts_ipc0` and `/dev/umts_ipc1`. All feature modules must use its
+typed local API and must never open modem endpoints themselves.
+
+A lock file alone cannot prevent an unrelated privileged process from
+opening a character device. Device permissions and the installed kernel
+driver's actual open semantics must be validated before live IPC is enabled.
+See docs/MODEM-EXCLUSIVE-OWNERSHIP.md.
 
 ## Source-validation caveat
 
