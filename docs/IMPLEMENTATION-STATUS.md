@@ -31,6 +31,26 @@ Not implemented:
 - SMS, USSD, voice call control, or call audio.
 - Mobile-data activation or Alpine route/DNS management.
 
+## Milestone 0.3.0 — kernel transport and RIL ownership analysis
+
+Documented in docs/RESEARCH-RIL-SBD.md:
+- misc-device open/release/read/write semantics;
+- why even open/close can initialize or terminate modem communication;
+- SIPC5 payload handling and kernel-side header construction;
+- dangerous modem-control ioctl classes;
+- SBD shared-memory descriptors and signalling dependencies.
+
+Documented in docs/RESEARCH-VENDOR-RIL.md:
+- A205W RIL channel identities;
+- vendor RIL protocol-generation compatibility gate;
+- exclusive-reader and Android-RIL handover requirements;
+- evidence required before implementing command codecs.
+
+Still not implemented:
+- runtime process/fd ownership audit;
+- vendor RIL command codec;
+- live RIL daemon or modem I/O.
+
 ## Source-validation caveat
 
 The public Eureka source reviewed is recorded by commit in
