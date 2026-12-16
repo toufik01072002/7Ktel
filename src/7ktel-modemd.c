@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <poll.h>
+#include <time.h>
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -14,6 +16,7 @@
 #define API_VERSION "1"
 #define DEFAULT_SOCKET "/run/7ktel/modemd.sock"
 #define REQUEST_MAX 128
+#define REQUEST_TIMEOUT_MS 2000
 
 static volatile sig_atomic_t stopping;
 
@@ -66,17 +69,60 @@ static void reply(int fd, const char *request)
         (void)send(fd, response, strlen(response), MSG_NOSIGNAL);
 }
 
+static int remaining_ms(const struct timespec *deadline)
+{
+    struct timespec now;
+    long long ns;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    ns = (long long)(deadline->tv_sec - now.tv_sec) * 1000000000LL +
+         (long long)(deadline->tv_nsec - now.tv_nsec);
+    if (ns <= 0) return 0;
+    return (int)((ns + 999999LL) / 1000000LL);
+}
+
 static void handle_client(int fd)
 {
     char request[REQUEST_MAX + 1];
     size_t used = 0;
     int complete = 0;
+    struct timespec deadline;
+
+    if (clock_gettime(CLOCK_MONOTONIC, &deadline) != 0) {
+        send_error(fd, "internal_error");
+        return;
+    }
+    deadline.tv_sec += REQUEST_TIMEOUT_MS / 1000;
+    deadline.tv_nsec += (REQUEST_TIMEOUT_MS % 1000) * 1000000L;
+    if (deadline.tv_nsec >= 1000000000L) {
+        ++deadline.tv_sec;
+        deadline.tv_nsec -= 1000000000L;
+    }
+
     while (used < REQUEST_MAX) {
+        struct pollfd pfd = { .fd = fd, .events = POLLIN };
+        int wait_ms = remaining_ms(&deadline);
+        int ready;
         char c;
-        ssize_t n = recv(fd, &c, 1, 0);
+        ssize_t n;
+
+        if (wait_ms == 0) {
+            send_error(fd, "request_timeout");
+            return;
+        }
+        ready = poll(&pfd, 1, wait_ms);
+        if (ready == 0) {
+            send_error(fd, "request_timeout");
+            return;
+        }
+        if (ready < 0) {
+            if (errno == EINTR) continue;
+            return;
+        }
+        n = recv(fd, &c, 1, 0);
         if (n == 0) break;
         if (n < 0) {
-            if (errno == EINTR) continue;
+            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
+                continue;
             return;
         }
         if (c == '\n') { complete = 1; break; }
