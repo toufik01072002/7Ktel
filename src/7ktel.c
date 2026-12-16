@@ -9,10 +9,53 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
-#define VERSION "0.3.0"
+#define VERSION "0.4.0"
 #define DT_BASE "/sys/firmware/devicetree/base/mif_pdata"
+#define DEFAULT_MODEMD_SOCKET "/run/7ktel/modemd.sock"
+
+static int daemon_status(const char *path)
+{
+    int fd;
+    struct sockaddr_un addr;
+    const char request[] = "7KTEL/1 status\n";
+    char response[512];
+    size_t used = 0;
+    if (!path || path[0] != '/' || strlen(path) >= sizeof(addr.sun_path)) {
+        fprintf(stderr, "Invalid daemon socket path\n");
+        return 2;
+    }
+    fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) { perror("socket"); return 1; }
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    memcpy(addr.sun_path, path, strlen(path) + 1);
+    if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+        perror("connect 7ktel-modemd");
+        close(fd);
+        return 1;
+    }
+    if (send(fd, request, sizeof(request) - 1, MSG_NOSIGNAL) < 0) {
+        perror("send");
+        close(fd);
+        return 1;
+    }
+    while (used < sizeof(response) - 1) {
+        ssize_t n = recv(fd, response + used, sizeof(response) - 1 - used, 0);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) { perror("recv"); close(fd); return 1; }
+        if (n == 0) break;
+        used += (size_t)n;
+        if (memchr(response, '\n', used)) break;
+    }
+    close(fd);
+    if (!used) { fprintf(stderr, "Empty response from 7ktel-modemd\n"); return 1; }
+    response[used] = '\0';
+    fputs(response, stdout);
+    return strstr(response, "\"api_version\":\"1\"") ? 0 : 1;
+}
 
 static int read_value(const char *path, char *out, size_t cap)
 {
@@ -122,7 +165,6 @@ static void show_network(void)
     }
 }
 
-
 static int is_pid_name(const char *name)
 {
     const unsigned char *p = (const unsigned char *)name;
@@ -166,80 +208,44 @@ static int is_target_ipc(const char *target)
     return 0;
 }
 
-/*
- * This audit only enumerates /proc and resolves fd symlinks. It never opens
- * /dev/umts_ipc0 or /dev/umts_ipc1 and never reads or consumes modem data.
- */
+/* Read-only /proc symlink audit; modem endpoints are never opened. */
 static void show_ownership(void)
 {
     DIR *proc = opendir("/proc");
     struct dirent *pe;
-    unsigned int matches = 0;
-    unsigned int inaccessible = 0;
-
+    unsigned int matches = 0, inaccessible = 0;
     puts("7Ktel — read-only RIL ownership audit");
     puts("Targets: /dev/umts_ipc0 and /dev/umts_ipc1");
-    puts("Method: inspect /proc/<pid>/fd symlinks only");
-
-    if (!proc) {
-        puts("Result: /proc unavailable");
-        return;
-    }
-
+    if (!proc) { puts("Result: /proc unavailable"); return; }
     while ((pe = readdir(proc)) != NULL) {
-        char pid_path[PATH_MAX];
-        char comm[128];
-        char fd_path[PATH_MAX];
+        char pid_path[PATH_MAX], comm[128], fd_path[PATH_MAX];
         DIR *fds;
         struct dirent *fe;
-
-        if (!is_pid_name(pe->d_name))
-            continue;
-        if (snprintf(pid_path, sizeof(pid_path), "/proc/%s", pe->d_name)
-            >= (int)sizeof(pid_path))
-            continue;
-
+        if (!is_pid_name(pe->d_name)) continue;
+        if (snprintf(pid_path, sizeof(pid_path), "/proc/%s", pe->d_name) >= (int)sizeof(pid_path)) continue;
         read_process_name(pid_path, comm, sizeof(comm));
-        if (snprintf(fd_path, sizeof(fd_path), "%s/fd", pid_path)
-            >= (int)sizeof(fd_path))
-            continue;
+        if (snprintf(fd_path, sizeof(fd_path), "%s/fd", pid_path) >= (int)sizeof(fd_path)) continue;
         fds = opendir(fd_path);
-        if (!fds) {
-            ++inaccessible;
-            continue;
-        }
-
+        if (!fds) { ++inaccessible; continue; }
         while ((fe = readdir(fds)) != NULL) {
-            char link_path[PATH_MAX];
-            char target[PATH_MAX];
+            char link_path[PATH_MAX], target[PATH_MAX];
             ssize_t n;
-
-            if (fe->d_name[0] == '.')
-                continue;
-            if (snprintf(link_path, sizeof(link_path), "%s/%s",
-                         fd_path, fe->d_name) >= (int)sizeof(link_path))
-                continue;
-
+            if (fe->d_name[0] == '.') continue;
+            if (snprintf(link_path, sizeof(link_path), "%s/%s", fd_path, fe->d_name) >= (int)sizeof(link_path)) continue;
             n = readlink(link_path, target, sizeof(target) - 1);
-            if (n < 0)
-                continue;
+            if (n < 0) continue;
             target[n] = '\0';
             if (is_target_ipc(target)) {
-                printf("pid=%s comm=%s fd=%s target=%s\n",
-                       pe->d_name, comm, fe->d_name, target);
+                printf("pid=%s comm=%s fd=%s target=%s\n", pe->d_name, comm, fe->d_name, target);
                 ++matches;
             }
         }
         closedir(fds);
     }
     closedir(proc);
-
-    if (!matches)
-        puts("No visible process currently holds either IPC node.");
-    printf("Matching descriptors: %u\n", matches);
-    printf("Process fd directories not inspected: %u\n", inaccessible);
+    if (!matches) puts("No visible process currently holds either IPC node.");
+    printf("Matching descriptors: %u\nProcess fd directories not inspected: %u\n", matches, inaccessible);
     puts("Caution: no match is not proof that a service cannot open a node later.");
-    puts("Safety: modem nodes were not opened; no modem data was read.");
 }
 
 static void status(void)
@@ -258,22 +264,20 @@ static void status(void)
 
 int main(int argc, char **argv)
 {
+    if (argc >= 2 && strcmp(argv[1], "daemon-status") == 0) {
+        if (argc > 3) {
+            fprintf(stderr, "Usage: %s daemon-status [ABSOLUTE_SOCKET_PATH]\n", argv[0]);
+            return 2;
+        }
+        return daemon_status(argc == 3 ? argv[2] : DEFAULT_MODEMD_SOCKET);
+    }
     if (argc != 2) {
-        fprintf(stderr, "Usage: %s status|ownership|version\n", argv[0]);
+        fprintf(stderr, "Usage: %s status|ownership|version|daemon-status [SOCKET]\n", argv[0]);
         return 2;
     }
-    if (strcmp(argv[1], "version") == 0) {
-        puts("7Ktel " VERSION);
-        return 0;
-    }
-    if (strcmp(argv[1], "status") == 0) {
-        status();
-        return 0;
-    }
-    if (strcmp(argv[1], "ownership") == 0) {
-        show_ownership();
-        return 0;
-    }
+    if (strcmp(argv[1], "version") == 0) { puts("7Ktel " VERSION); return 0; }
+    if (strcmp(argv[1], "status") == 0) { status(); return 0; }
+    if (strcmp(argv[1], "ownership") == 0) { show_ownership(); return 0; }
     fprintf(stderr, "Unknown command: %s\n", argv[1]);
     return 2;
 }
