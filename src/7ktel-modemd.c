@@ -50,7 +50,7 @@ static void send_error(int fd, const char *error)
 
 static void reply(int fd, const char *request)
 {
-    const char *response;
+    const char *response = NULL;
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
@@ -62,8 +62,7 @@ static void reply(int fd, const char *request)
         send_error(fd, "invalid_request");
     else
         send_error(fd, "unsupported_request");
-    if (strcmp(request, "7KTEL/1 status") == 0 ||
-        strcmp(request, "7KTEL/1 version") == 0)
+    if (response)
         (void)send(fd, response, strlen(response), MSG_NOSIGNAL);
 }
 
