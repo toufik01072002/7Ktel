@@ -1,76 +1,88 @@
-# 7Ktel architecture (initial proposal)
+# 7Ktel architecture
 
-## Design constraints
+## Purpose and target
 
-7Ktel is a standalone userspace subsystem for Alpine Linux on the Samsung Galaxy A20 SM-A205W. It must coexist with the existing Alpine installation. The architecture is deliberately staged: no modem protocol or device node is assumed to work until verified on the target phone.
+7Ktel is a standalone Alpine Linux telephony and mobile-connectivity
+subsystem for the Samsung Galaxy A20 SM-A205W (Exynos 7884B / 7885
+platform family). It runs in Alpine userspace. Android remains the host
+environment and is outside the configuration-management scope.
+
+The architecture is staged: protocol metadata can be parsed offline, but
+no live modem endpoint is used until the exact kernel transport and RIL
+ownership have been verified.
 
 ## Logical components
 
-- **Core daemon (7kteld):** owns modem sessions, serializes requests, tracks state and exposes a restricted local control API.
-- **Transport/backend:** discovers and opens only validated modem interfaces; owns framing, message parsing, timeouts and reconnect behavior.
-- **SIM manager:** SIM presence, readiness, PIN/PUK state and subscriber-independent status.
-- **Network registration manager:** registration state, operator and radio technology.
-- **Call manager:** call state machine for incoming, outgoing, answer, reject and hang-up operations.
-- **Audio backend:** separate call audio path, enabled only after hardware routing and PCM behavior are demonstrated.
-- **SMS service:** PDU encoding/decoding, message storage and delivery reports where supported.
+- **Core daemon (7kteld):** owns approved modem sessions, serializes
+  requests, tracks state, and exposes a restricted local control API.
+- **Transport/backend:** discovers validated modem interfaces and handles
+  framing, message parsing, timeouts, and reconnect behavior.
+- **SIM manager:** SIM presence/readiness and PIN/PUK state.
+- **Network registration manager:** registration state, operator, and
+  radio technology.
+- **Call manager:** incoming/outgoing call state, answer, reject, and hang-up.
+- **Audio backend:** separate call-audio path, enabled only after hardware
+  routing and PCM behavior are demonstrated.
+- **SMS service:** PDU encoding/decoding, storage, and delivery reports.
 - **USSD service:** request/response transactions where supported.
-- **Connectivity manager:** packet-data session lifecycle and isolated interface configuration.
-- **Client/UI:** future client of the daemon API; it must not access modem devices directly.
-- **Alpine packaging:** optional package and OpenRC service integration, installed without replacing unrelated configuration.
+- **Connectivity manager:** APN profiles, packet-data lifecycle, and Alpine
+  interface/address/route/DNS configuration with preview and rollback.
+- **Client/UI:** daemon API client; it must not access modem devices directly.
+- **Alpine packaging:** optional package and OpenRC integration without
+  replacing unrelated system configuration.
 
-## Trust and ownership boundaries
+## Host and device ownership
 
-Only the daemon/backend should own modem device handles. Clients submit validated requests over a local Unix socket and receive state/events. The socket must be owned by a dedicated service account or root and must not be world-writable.
+Only the daemon/backend may own modem device handles. Clients submit
+validated requests over a protected Unix socket.
 
-Suggested paths (subject to packaging review):
+Android host networking and Android RIL services must not be modified.
+Before live modem access, 7Ktel must prove that Android RIL has released
+the relevant IPC endpoints or that a documented safe broker/handover exists.
+No concurrent competing reader/writer is permitted.
 
-- Configuration: /etc/7ktel/
-- Persistent state: /var/lib/7ktel/
-- Runtime socket: /run/7ktel/control.sock
-- OpenRC service: /etc/init.d/7ktel
+## Alpine network configuration
 
-The daemon must create runtime paths with restrictive permissions and validate file ownership and permissions.
+Alpine network management is an intended 7Ktel feature, not a protected
+read-only area. It is limited to the mobile-data session and explicit
+user-selected policy. The manager must discover the actual rmnet device,
+maintain APN/profile configuration, and use a transaction with state
+snapshot, preview, apply, verification, and rollback. Global default route
+or DNS changes require explicit confirmation. Existing Wi-Fi/Ethernet and
+unrelated services remain untouched.
 
 ## State model
 
-Asynchronous modem notifications and explicit modem responses drive state transitions. A request is not considered successful merely because it was sent. The state machine must distinguish at least:
-
-- request created
-- request transmitted
-- modem accepted or rejected
-- operation completed
-- timed out or transport lost
-
-Call state, SIM state, registration state and packet-data state are separate state machines. A transport reconnect must invalidate stale in-flight transactions safely.
-
-## Connectivity isolation
-
-Packet-data activation is opt-in. The first implementation should discover the actual data interface and report its properties without changing global routes or DNS. Any later routing integration must be separately requested, narrowly scoped, reversible and tested with rollback. Never assume an interface name such as rmnet0.
+Asynchronous modem notifications and explicit modem responses drive state
+transitions. A request is not successful merely because it was sent.
+Distinguish request created, transmitted, accepted/rejected, completed,
+timed out, and transport lost. SIM, registration, calls, and packet-data
+state machines remain separate.
 
 ## Audio isolation
 
-The audio backend must not stop, kill or suspend desktop audio services. Before changing any mixer control, it must capture the exact prior values and restore them on hang-up, error, daemon shutdown and unexpected disconnect. No call audio feature is complete until bidirectional capture/playback and call routing are verified on hardware.
+Do not stop or kill existing audio services. Snapshot mixer state before
+any reversible call-session change and restore it on every exit path.
+Voice is not complete until bidirectional audio and routing are verified.
 
 ## Backend selection gate
 
-Before implementing a production modem backend, document:
-
-1. Actual device nodes and sysfs relationships on the running target kernel.
-2. Driver and protocol source evidence for each interface.
-3. Message framing and transaction identifiers.
-4. Supported commands and unsolicited notifications.
-5. Error handling, timeouts and reconnect behavior.
-6. A reproducible capture or fixture with private subscriber data removed.
-
-Do not infer modem compatibility solely from a similar Samsung device profile.
+Before enabling a production modem backend, document:
+1. Exact installed R24U source revision and driver configuration.
+2. Device nodes, sysfs relationships, and process ownership on target.
+3. SIPC5 framing and SBD transport details.
+4. Channel IDs, formats, open/read/write/ioctl semantics.
+5. RIL command dialect, transaction IDs, notifications, and error handling.
+6. Safe Android-RIL handover or proof that no Android RIL owns the endpoints.
+7. Sanitized fixtures and a controlled hardware test plan.
 
 ## Build and test layers
 
-1. Static source checks and reproducible cross-build.
-2. Unit tests for parsers, encoders and state machines.
-3. Protocol simulation with recorded, sanitized fixtures.
+1. Alpine/musl build and static checks on GitHub Actions.
+2. Unit tests for SIPC5 framing, encoders, and state machines.
+3. Protocol simulation with synthetic or sanitized fixtures.
 4. Read-only hardware discovery on the SM-A205W.
 5. Controlled hardware tests, one subsystem at a time.
-6. Packaging and OpenRC lifecycle tests.
+6. Alpine packaging and OpenRC lifecycle tests.
 
-A successful build is not proof of modem, SIM, voice, SMS or mobile-data functionality.
+A successful build is not proof of modem, SIM, voice, SMS, or data service.
