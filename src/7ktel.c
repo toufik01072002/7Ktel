@@ -7,7 +7,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#define VERSION "0.1.0"
+#define VERSION "0.2.0"
 #define DT_BASE "/sys/firmware/devicetree/base/mif_pdata"
 
 static int read_value(const char *path, char *out, size_t cap)
