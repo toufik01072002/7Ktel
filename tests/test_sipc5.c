@@ -41,12 +41,14 @@ static void test_extended_length(void)
 
 static void test_rejections(void)
 {
+    const uint8_t one_byte[] = { 0xF8 };
     const uint8_t bad_start[] = { 0x00, 0x01, 0x04, 0x00 };
     const uint8_t short_basic[] = { 0xF8, 0x01, 0x04 };
     const uint8_t short_multi[] = { 0xFB, 0x01, 0x06, 0x00 };
     const uint8_t short_ext[] = { 0xFA, 0x01, 0x08, 0x00, 0x00 };
     const uint8_t bad_length[] = { 0xF8, 0x01, 0x03, 0x00 };
     struct ktel_sipc5_header h;
+    assert(ktel_sipc5_parse_header(one_byte, sizeof(one_byte), &h) == -EMSGSIZE);
     assert(ktel_sipc5_parse_header(bad_start, sizeof(bad_start), &h) == -EPROTO);
     assert(ktel_sipc5_parse_header(short_basic, sizeof(short_basic), &h) == -EMSGSIZE);
     assert(ktel_sipc5_parse_header(short_multi, sizeof(short_multi), &h) == -EMSGSIZE);
