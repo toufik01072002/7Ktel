@@ -35,7 +35,6 @@ int ktel_sipc5_parse_header(const uint8_t *data, size_t available,
         return -EPROTO;
 
     parsed.config = data[0];
-    parsed.channel = data[1];
     parsed.has_padding = (data[0] & SIPC5_PADDING_EXIST) != 0;
     parsed.extended_length =
         (data[0] & SIPC5_EXT_FIELD_EXIST) != 0 &&
@@ -54,6 +53,8 @@ int ktel_sipc5_parse_header(const uint8_t *data, size_t available,
     if (available < parsed.header_len)
         return -EMSGSIZE;
 
+    parsed.channel = data[1];
+
     if (parsed.extended_length)
         parsed.frame_len = read_le32(data + 2);
     else
@@ -68,6 +69,8 @@ int ktel_sipc5_parse_header(const uint8_t *data, size_t available,
     padding = parsed.has_padding
         ? ((8u - ((size_t)parsed.frame_len & 7u)) & 7u)
         : 0u;
+    if ((size_t)parsed.frame_len > SIZE_MAX - padding)
+        return -EOVERFLOW;
     parsed.padded_len = (size_t)parsed.frame_len + padding;
 
     *out = parsed;
