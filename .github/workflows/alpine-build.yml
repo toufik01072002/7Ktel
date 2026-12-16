@@ -14,7 +14,7 @@ jobs:
     container: alpine:3.24
     steps:
       - name: Install toolchain
-        run: apk add --no-cache build-base
+        run: apk add --no-cache build-base git
       - name: Checkout
         uses: actions/checkout@v4
       - name: Compile
