@@ -9,7 +9,7 @@ static void usage(const char *program)
     fprintf(stderr,
         "Usage: %s [--socket ABSOLUTE_PATH] COMMAND\n"
         "Commands: status version sim-status sim-identity event-stats "
-        "events-next route-stats dispatch-stats data-status apn-status apn-save\n",
+        "events-next route-stats dispatch-stats data-status apn-status\n",
         program);
 }
 
