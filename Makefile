@@ -79,13 +79,13 @@ $(LINK_TEST): tests/test_link.c src/link.c include/7ktel/link.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_link.c src/link.c -o $@
 
-$(SESSION_TEST): tests/test_session.c src/session.c src/link.c src/tx_pump.c src/sipc5_rx.c src/sipc5.c src/router.c include/7ktel/session.h include/7ktel/link.h include/7ktel/tx_pump.h include/7ktel/sipc5_rx.h
+$(SESSION_TEST): tests/test_session.c src/session.c src/link.c src/tx_pump.c src/sipc5_rx.c src/sipc5.c src/router.c include/7ktel/session.h include/7ktel/tx_pump.h include/7ktel/link.h include/7ktel/tx_pump.h include/7ktel/sipc5_rx.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_session.c src/session.c src/link.c src/tx_pump.c src/sipc5_rx.c src/sipc5.c src/router.c -o $@
 
-$(RX_PUMP_TEST): tests/test_rx_pump.c src/rx_pump.c src/session.c src/link.c src/sipc5_rx.c src/sipc5.c src/router.c include/7ktel/rx_pump.h include/7ktel/session.h
+$(RX_PUMP_TEST): tests/test_rx_pump.c src/rx_pump.c src/session.c src/tx_pump.c src/link.c src/sipc5_rx.c src/sipc5.c src/router.c include/7ktel/rx_pump.h include/7ktel/session.h include/7ktel/tx_pump.h
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_rx_pump.c src/rx_pump.c src/session.c src/link.c src/sipc5_rx.c src/sipc5.c src/router.c -o $@
+	$(CC) $(CFLAGS) tests/test_rx_pump.c src/rx_pump.c src/session.c src/tx_pump.c src/link.c src/sipc5_rx.c src/sipc5.c src/router.c -o $@
 
 $(TX_PUMP_TEST): tests/test_tx_pump.c src/tx_pump.c include/7ktel/tx_pump.h
 	mkdir -p build
