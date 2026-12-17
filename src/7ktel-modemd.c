@@ -74,7 +74,7 @@ static void send_error(int fd, const char *error)
         (void)send_all(fd, response, (size_t)n);
 }
 
-static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity, struct ktel_event_bus *events)
+static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, struct ktel_sim_service *sim_service, struct ktel_event_bus *events)
 {
     const char *response = NULL;
     char route_stats[512];
@@ -83,6 +83,8 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     char sim_identity[256];
     char event_stats[256];
     char event_next[320];
+    const struct ktel_sim_state *sim = ktel_sim_service_state(sim_service);
+    const struct ktel_sim_identity *identity = ktel_sim_service_identity(sim_service);
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
@@ -110,6 +112,29 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
             response = route_stats;
         else
             send_error(fd, "internal_error");
+    }
+    else if (strncmp(request, "7KTEL/1 sim-set-", 16) == 0) {
+        const char *name = request + 16;
+        enum ktel_sim_status status;
+        int rc = -EINVAL;
+        if (strcmp(name, "unknown") == 0) status = KTEL_SIM_UNKNOWN, rc = 0;
+        else if (strcmp(name, "absent") == 0) status = KTEL_SIM_ABSENT, rc = 0;
+        else if (strcmp(name, "not-ready") == 0) status = KTEL_SIM_NOT_READY, rc = 0;
+        else if (strcmp(name, "pin-required") == 0) status = KTEL_SIM_PIN_REQUIRED, rc = 0;
+        else if (strcmp(name, "puk-required") == 0) status = KTEL_SIM_PUK_REQUIRED, rc = 0;
+        else if (strcmp(name, "ready") == 0) status = KTEL_SIM_READY, rc = 0;
+        else if (strcmp(name, "error") == 0) status = KTEL_SIM_ERROR, rc = 0;
+        if (rc == 0)
+            rc = ktel_sim_service_set_status(sim_service, status);
+        if (rc == 0) {
+            int n = snprintf(sim_status, sizeof(sim_status),
+                "{\\"api_version\\":\\"1\\",\\"updated\\":true,\\"sim\\":\\"%s\\",\\"source\\":\\"local_control\\",\\"hardware_access\\":false}\\n",
+                ktel_sim_status_name(ktel_sim_service_state(sim_service)->status));
+            if (n > 0 && (size_t)n < sizeof(sim_status)) response = sim_status;
+            else send_error(fd, "internal_error");
+        } else {
+            send_error(fd, rc == -EINVAL ? "invalid_sim_status" : "sim_update_failed");
+        }
     }
     else if (strcmp(request, "7KTEL/1 sim-status") == 0) {
         int n = snprintf(sim_status, sizeof(sim_status),
@@ -225,7 +250,7 @@ static int remaining_ms(const struct timespec *deadline)
     return (int)((ns + 999999LL) / 1000000LL);
 }
 
-static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity, struct ktel_event_bus *events)
+static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, struct ktel_sim_service *sim_service, struct ktel_event_bus *events)
 {
     char request[REQUEST_MAX + 1];
     size_t used = 0;
@@ -282,7 +307,7 @@ static void handle_client(int fd, const struct ktel_router *router, const struct
         return;
     }
     request[used] = '\0';
-    reply(fd, request, router, dispatcher, sim, identity, events);
+    reply(fd, request, router, dispatcher, sim_service, events);
 }
 
 static int serve(const char *path)
@@ -338,9 +363,7 @@ static int serve(const char *path)
             if (stopping) break;
             perror("accept"); break;
         }
-        handle_client(client, router, dispatcher,
-                       ktel_sim_service_state(&sim_service),
-                       ktel_sim_service_identity(&sim_service), events);
+        handle_client(client, router, dispatcher, &sim_service, events);
         close(client);
     }
     close(server);
