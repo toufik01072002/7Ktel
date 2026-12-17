@@ -288,7 +288,8 @@ int main(int argc,char **argv) {
             label(ren,font,
                   strcmp(data_control,"enabled")==0?"DESACTIVER LES DONNEES":
                   (data_backend_available &&
-                   (strcmp(data_control,"disabled")==0 || strcmp(data_control,"enabled")==0)\n                   ?"ACTIVER LES DONNEES":"DONNEES INDISPONIBLES"),
+                   (strcmp(data_control,"disabled")==0 || strcmp(data_control,"enabled")==0)
+                   ?"ACTIVER LES DONNEES":"DONNEES INDISPONIBLES"),
                   42,1100,w-84,white);
             label(ren,font,
                   strcmp(data_control,"enabled")==0?"Etat confirme: active":
