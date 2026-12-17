@@ -33,6 +33,7 @@ int main(void)
     struct ktel_session_stats stats;
     struct ktel_route_message msg = {0};
     const uint8_t frame[] = {0xF8,235,7,0,0x11,0x22,0x33};
+    const uint8_t logical[] = {'7','K','t','e','l','!'};
     assert(link && router);
     rx=ktel_sipc5_rx_create(router);
     assert(rx);
@@ -58,18 +59,22 @@ int main(void)
     assert(writer.calls == 1);
     assert(writer.length == sizeof(frame));
     assert(memcmp(writer.data,frame,sizeof(frame)) == 0);
+    assert(ktel_session_send_message(session,tx,235,3,logical,sizeof(logical),0) == 10);
+    assert(writer.calls == 2 && writer.length == 10);
+    assert(writer.data[0] == 0xF8 && writer.data[1] == 235);
+    assert(memcmp(writer.data + 4,logical,sizeof(logical)) == 0);
 
     assert(ktel_session_stop(session) == 0);
     assert(fake.stops == 1);
     assert(ktel_session_feed(session,frame,sizeof(frame)) == -ENETDOWN);
     assert(ktel_session_send(session,tx,frame,sizeof(frame)) == -ENETDOWN);
-    assert(writer.calls == 1);
+    assert(writer.calls == 2);
     assert(ktel_session_get_stats(session,&stats) == 0);
     assert(stats.feed_calls == 2);
     assert(stats.feed_bytes == sizeof(frame));
     assert(stats.rejected_feeds == 2);
-    assert(stats.send_calls == 1);
-    assert(stats.send_bytes == sizeof(frame));
+    assert(stats.send_calls == 2);
+    assert(stats.send_bytes == sizeof(frame) + 10);
     assert(stats.rejected_sends == 2);
 
     ktel_tx_pump_destroy(tx);
