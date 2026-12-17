@@ -210,23 +210,26 @@ static int is_target_ipc(const char *target)
     return 0;
 }
 
-static void show_ipc_node_metadata(void)
+static int show_ipc_node_metadata(void)
 {
     static const char *const nodes[] = {
         "/dev/umts_ipc0", "/dev/umts_ipc1"
     };
     size_t i;
+    int valid = 1;
 
     puts("\n== IPC device-node metadata (lstat only) ==");
     for (i = 0; i < sizeof(nodes) / sizeof(nodes[0]); ++i) {
         struct stat st;
         if (lstat(nodes[i], &st) != 0) {
             printf("%-18s unavailable (errno=%d)\n", nodes[i], errno);
+            valid = 0;
             continue;
         }
         if (!S_ISCHR(st.st_mode)) {
             printf("%-18s present but not a character device (mode=%04o)\n",
                    nodes[i], (unsigned int)(st.st_mode & 07777));
+            valid = 0;
             continue;
         }
         printf("%-18s char major=%u minor=%u mode=%04o uid=%u gid=%u\n",
@@ -235,18 +238,25 @@ static void show_ipc_node_metadata(void)
                (unsigned int)(st.st_mode & 07777),
                (unsigned int)st.st_uid, (unsigned int)st.st_gid);
     }
+    return valid;
 }
 
 /* Read-only /proc symlink audit; modem endpoints are never opened. */
-static void show_ownership(void)
+static int show_ownership(void)
 {
     DIR *proc = opendir("/proc");
     struct dirent *pe;
     unsigned int matches = 0, inaccessible = 0;
+    int metadata_ok;
     puts("7Ktel — read-only RIL ownership audit");
     puts("Targets: /dev/umts_ipc0 and /dev/umts_ipc1");
-    show_ipc_node_metadata();
-    if (!proc) { puts("Result: /proc unavailable"); return; }
+    metadata_ok = show_ipc_node_metadata();
+    if (!proc) {
+        puts("Result: /proc unavailable");
+        puts("VERDICT: BLOCKED");
+        puts("Safety: modem nodes were not opened.");
+        return 1;
+    }
     while ((pe = readdir(proc)) != NULL) {
         char pid_path[PATH_MAX], comm[128], fd_path[PATH_MAX];
         DIR *fds;
@@ -276,7 +286,14 @@ static void show_ownership(void)
     if (!matches) puts("No visible process currently holds either IPC node.");
     printf("Matching descriptors: %u\nProcess fd directories not inspected: %u\n", matches, inaccessible);
     puts("Safety: modem nodes were not opened.");
-    puts("Caution: no match is not proof that a service cannot open a node later.");
+    if (metadata_ok && matches == 0 && inaccessible == 0) {
+        puts("VERDICT: SAFE");
+        puts("SAFE is point-in-time only; it does not reserve the devices.");
+        return 0;
+    }
+    puts("VERDICT: BLOCKED");
+    puts("Caution: resolve missing/invalid nodes, holders, or incomplete /proc inspection.");
+    return 1;
 }
 
 static void status(void)
@@ -308,7 +325,7 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "version") == 0) { puts("7Ktel " VERSION); return 0; }
     if (strcmp(argv[1], "status") == 0) { status(); return 0; }
-    if (strcmp(argv[1], "ownership") == 0) { show_ownership(); return 0; }
+    if (strcmp(argv[1], "ownership") == 0) return show_ownership();
     fprintf(stderr, "Unknown command: %s\n", argv[1]);
     return 2;
 }
