@@ -3,18 +3,20 @@ set -eu
 BIN="$1"
 "$BIN" --check
 "$BIN" --version | grep -q '^7ktel-modemd 0.2.0 (API v1)$'
-TMP="${TMPDIR:-/tmp}/7ktel-modemd-test-$$.sock"
+TMP="${TMPDIR:-/tmp}/7ktel-modemd-test-$.sock"
+SECOND="${TMPDIR:-/tmp}/7ktel-modemd-second-$.sock"
+LOCK="${TMPDIR:-/tmp}/7ktel-modemd-test-$.lock"
 LOG="${TMPDIR:-/tmp}/7ktel-modemd-test-$.log"
 APNDIR="${TMPDIR:-/tmp}/7ktel-apn-test-$"
 APNFILE="$APNDIR/profile"
 mkdir -m 700 "$APNDIR"
 CLIENT_GID="$(id -g)"
-"$BIN" --serve --socket "$TMP" --apn-profile "$APNFILE" --client-gid "$CLIENT_GID" > /dev/null 2>"$LOG" &
+"$BIN" --serve --socket "$TMP" --lock "$LOCK" --apn-profile "$APNFILE" --client-gid "$CLIENT_GID" > /dev/null 2>"$LOG" &
 PID=$!
 cleanup() {
   kill "$PID" 2>/dev/null || true
   wait "$PID" 2>/dev/null || true
-  rm -f "$TMP" "$LOG" "$APNFILE"
+  rm -f "$TMP" "$SECOND" "$LOCK" "$LOG" "$APNFILE"
   rmdir "$APNDIR" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
@@ -24,6 +26,11 @@ while [ ! -S "$TMP" ]; do
   [ "$i" -lt 50 ] || { cat "$LOG"; exit 1; }
   sleep 0.1
 done
+if "$BIN" --serve --socket "$SECOND" --lock "$LOCK" --apn-profile "$APNFILE" --client-gid "$CLIENT_GID" > /dev/null 2>&1; then
+  echo "second daemon unexpectedly acquired the instance lock" >&2
+  exit 1
+fi
+[ ! -S "$SECOND" ]
 python3 - "$TMP" "$APNFILE" <<'PY'
 import os, socket, sys
 path, apnfile = sys.argv[1:3]
