@@ -302,7 +302,7 @@ static int serve(const char *path)
     events = ktel_event_bus_create();
     if (!events) { perror("event bus initialization"); ktel_router_destroy(router); return 1; }
     if (ktel_sim_service_init(&sim_service, events) != 0) {
-        fprintf(stderr, "SIM service initialization failed\\n");
+        fprintf(stderr, "SIM service initialization failed\n");
         ktel_event_bus_destroy(events);
         ktel_router_destroy(router);
         return 1;
