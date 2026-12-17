@@ -25,9 +25,9 @@ $(TARGET): src/7ktel.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $< -o $@
 
-$(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/event.c include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h
+$(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h include/7ktel/sim_service.h
 	mkdir -p build
-	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/event.c -o $@
+	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c -o $@
 
 $(CTL): src/7ktelctl.c src/client.c include/7ktel/client.h
 	mkdir -p build
