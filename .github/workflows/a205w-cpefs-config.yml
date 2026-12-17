@@ -6,6 +6,7 @@ on:
       - feature/transport-core-v1
     paths:
       - .github/workflows/a205w-cpefs-config.yml
+      - docs/A205W-EXACT-RIL-DATA-CONTROL.md
   workflow_dispatch:
 
 permissions:
