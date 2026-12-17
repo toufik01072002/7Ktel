@@ -21,6 +21,7 @@ LINK_TEST = build/test-link
 SESSION_TEST = build/test-session
 RX_PUMP_TEST = build/test-rx-pump
 TX_PUMP_TEST = build/test-tx-pump
+TRANSPORT_TEST = build/test-transport
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -91,7 +92,11 @@ $(TX_PUMP_TEST): tests/test_tx_pump.c src/tx_pump.c include/7ktel/tx_pump.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_tx_pump.c src/tx_pump.c -o $@
 
-check: all $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST)
+$(TRANSPORT_TEST): tests/test_transport.c src/transport.c src/transport_sim.c include/7ktel/transport.h include/7ktel/transport_sim.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_transport.c src/transport.c src/transport_sim.c -o $@
+
+check: all $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(SIPC5_RX_TEST)
@@ -105,6 +110,7 @@ check: all $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_
 	./$(SIM_SERVICE_TEST)
 	./$(EVENT_TEST)
 	./$(CLIENT_TEST)
+	./$(TRANSPORT_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all
