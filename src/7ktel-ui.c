@@ -198,7 +198,7 @@ int main(int argc,char **argv) {
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT && current!=APN_EDIT) current=(enum page)((current+1)%4);
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) current=(enum page)((current+3)%4);
             if(current==DATA && y>=1080 && y<1160) {
-                if (!data_backend_available) {
+                if (!data_backend_available ||\n                    (strcmp(data_control,"enabled") != 0 &&\n                     strcmp(data_control,"disabled") != 0)) {
                     snprintf(data_control_message,sizeof(data_control_message),
                              "Controle materiel indisponible");
                 } else if (data_control_set(strcmp(data_control,"enabled") != 0) == 0) {
@@ -285,7 +285,7 @@ int main(int argc,char **argv) {
                  data_backend_available?75:67);
             label(ren,font,
                   strcmp(data_control,"enabled")==0?"DESACTIVER LES DONNEES":
-                  (data_backend_available?"ACTIVER LES DONNEES":"DONNEES INDISPONIBLES"),
+                  (data_backend_available &&\n                   (strcmp(data_control,"disabled")==0 || strcmp(data_control,"enabled")==0)\n                   ?"ACTIVER LES DONNEES":"DONNEES INDISPONIBLES"),
                   42,1100,w-84,white);
             label(ren,font,
                   strcmp(data_control,"enabled")==0?"Etat confirme: active":
