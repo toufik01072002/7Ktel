@@ -147,8 +147,8 @@ int main(int argc,char **argv) {
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) current=(enum page)((current+3)%4);
             if(current==DATA && y>=920 && y<1030) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
-            } else if(current==APN_EDIT && y>=220 && y<780) {
-                edit_field=(y-220)/140; if(edit_field>3) edit_field=3;
+            } else if(current==APN_EDIT && y>=190 && y<710) {
+                edit_field=(y-190)/130; if(edit_field>3) edit_field=3;
             } else if(current==APN_EDIT && y>=840 && y<920) {
                 edit_auth=(enum ktel_apn_auth)((edit_auth+1)%4);
             } else if(current==APN_EDIT && y>=1050 && y<1140) {
