@@ -26,14 +26,15 @@ void ktel_tx_pump_destroy(struct ktel_tx_pump *pump)
     free(pump);
 }
 
-int ktel_tx_pump_send(struct ktel_tx_pump *pump,
-                      const uint8_t *frame, size_t length)
+static int tx_pump_send_limit(struct ktel_tx_pump *pump,
+                              const uint8_t *frame, size_t length,
+                              size_t maximum)
 {
     size_t offset = 0;
     unsigned int calls = 0;
 
     if (!pump || !frame || length == 0) return -EINVAL;
-    if (length > KTEL_TX_PUMP_MAX_FRAME) return -EMSGSIZE;
+    if (length > maximum) return -EMSGSIZE;
     if (pump->stats.frames_submitted == UINT64_MAX ||
         (uint64_t)length > UINT64_MAX - pump->stats.bytes_submitted)
         return -EOVERFLOW;
@@ -68,6 +69,18 @@ int ktel_tx_pump_send(struct ktel_tx_pump *pump,
     pump->stats.frames_submitted++;
     pump->stats.bytes_submitted += (uint64_t)length;
     return (int)length;
+}
+
+int ktel_tx_pump_send(struct ktel_tx_pump *pump,
+                      const uint8_t *frame, size_t length)
+{
+    return tx_pump_send_limit(pump, frame, length, KTEL_TX_PUMP_MAX_FRAME);
+}
+
+int ktel_tx_pump_send_stream(struct ktel_tx_pump *pump,
+                             const uint8_t *data, size_t length)
+{
+    return tx_pump_send_limit(pump, data, length, KTEL_TX_PUMP_MAX_STREAM);
 }
 
 int ktel_tx_pump_get_stats(const struct ktel_tx_pump *pump,
