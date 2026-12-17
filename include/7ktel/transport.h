@@ -42,6 +42,15 @@ typedef enum {
 } ktel_transport_state_t;
 
 /*
+ * Concurrency contract:
+ * - A transport instance has one owning execution context.
+ * - All calls involving the same instance must be serialized by that owner.
+ * - Concurrent calls, including send/receive versus stop/destroy, are not
+ *   supported. The caller must ensure no call is in flight before destroy.
+ * - Backend callbacks are invoked synchronously and must not re-enter the
+ *   public API on the same transport instance.
+ * - This API does not create threads or provide internal locking.
+ *
  * Backend contract:
  * - start/stop must be safe to call according to the state rules in the API
  *   document.
