@@ -50,6 +50,18 @@ A printable-symbol/string inspection of the 32-bit `libsec-ril.so` confirms that
 
 These are symbol names extracted from the ELF binary. They prove the presence of named code paths/classes in that binary, but they do **not** disclose their full implementation, actual runtime configuration, message IDs, payload structures, or which IO channel is selected for this device. In particular, the existence of several IO channel classes is not proof that any particular path is used by the A205W modem.
 
+## Android 11-era Exynos7885 comparison lead
+
+A second public reference has been identified:
+
+- [Roynas-Android-Playground/vendor_samsung_exynos7885-common](https://github.com/Roynas-Android-Playground/vendor_samsung_exynos7885-common), branch `bumblebee`, contains a 64-bit `libsec-ril.so`, `rild`, `cbd`, `libsecril-client.so`, and the Samsung RIL/baseband init scripts.
+- Its history shows the shared Exynos7885 vendor tree was initialized in April 2025 and the RIL blob was subsequently retained/updated in that tree.
+- The related [A20 device vendor manifest](https://github.com/Roynas-Android-Playground/device_samsung_a20/blob/thirteen/proprietary-files.txt) states that its device-specific blobs are from `samsung/a20cis/a20:11/RP1A.200720.012/A205FNXXSBCWC3` (Android 11).
+
+This is a substantially closer Android 11 / Exynos7885 reference than the Android 9 SM-A205W blob. However, the A205FN variant is **not** the SM-A205W, and the shared common RIL binary has not been proven to originate from the exact `A205WVLSCCWD1` firmware. It is a comparison target, not a replacement for the user's firmware.
+
+The GitHub Actions audit now compares the historical SM-A205W 32-bit RIL with this shared Exynos7885 64-bit RIL and records the data-call symbols, modem channel classes, and init configuration side by side.
+
 ## Implications for 7Ktel
 
 This is the strongest A205W-specific RIL evidence found so far. It changes the research direction:
