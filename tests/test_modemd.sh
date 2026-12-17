@@ -47,6 +47,18 @@ assert '"router":"ready"' in data, data
 assert '"fmt":{"messages":0,"bytes":0}' in data, data
 assert '"data":{"messages":0,"bytes":0}' in data, data
 assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 sim-status\n")
+assert '"sim":"unknown"' in data, data
+assert '"source":"offline"' in data, data
+assert '"sequence":0' in data, data
+assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 sim-identity\n")
+assert '"iccid_available":false' in data, data
+assert '"imsi_available":false' in data, data
+assert '"authentication":"unknown"' in data, data
+assert '"source":"offline"' in data, data
+assert '"identifiers_exposed":false' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 sim-set-ready\\n")
 assert '"updated":true' in data, data
 assert '"sim":"ready"' in data, data
@@ -62,18 +74,6 @@ data = request(b"7KTEL/1 sim-set-invalid\\n")
 assert '"error":"invalid_sim_status"' in data, data
 data = request(b"7KTEL/1 sim-status\\n")
 assert '"sim":"absent"' in data, data
-data = request(b"7KTEL/1 sim-status\n")
-assert '"sim":"unknown"' in data, data
-assert '"source":"offline"' in data, data
-assert '"sequence":0' in data, data
-assert '"hardware_access":false' in data, data
-data = request(b"7KTEL/1 sim-identity\n")
-assert '"iccid_available":false' in data, data
-assert '"imsi_available":false' in data, data
-assert '"authentication":"unknown"' in data, data
-assert '"source":"offline"' in data, data
-assert '"identifiers_exposed":false' in data, data
-assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 event-stats\n")
 assert '"queued":0' in data, data
 assert '"dropped":0' in data, data
