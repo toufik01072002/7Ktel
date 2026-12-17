@@ -13,6 +13,7 @@ SIPC5_TEST = build/test-sipc5
 ROUTER_TEST = build/test-router
 DISPATCH_TEST = build/test-dispatch
 SIM_TEST = build/test-sim
+SIM_SERVICE_TEST = build/test-sim-service
 EVENT_TEST = build/test-event
 CLIENT_TEST = build/test-client
 CLIENT_LIB = build/lib7ktel-client.a
@@ -61,12 +62,17 @@ $(EVENT_TEST): tests/test_event.c src/event.c include/7ktel/event.h include/7kte
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_event.c src/event.c -o $@
 
-check: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(EVENT_TEST) $(CLIENT_TEST)
+$(SIM_SERVICE_TEST): tests/test_sim_service.c src/sim_service.c src/sim.c src/event.c include/7ktel/sim_service.h include/7ktel/sim.h include/7ktel/event.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_sim_service.c src/sim_service.c src/sim.c src/event.c -o $@
+
+check: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(ROUTER_TEST)
 	./$(DISPATCH_TEST)
 	./$(SIM_TEST)
+	./$(SIM_SERVICE_TEST)
 	./$(EVENT_TEST)
 	./$(CLIENT_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
