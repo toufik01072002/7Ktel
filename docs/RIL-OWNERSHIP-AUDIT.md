@@ -24,7 +24,7 @@ process comm name, executable symlink and descriptor number.
 Run it as root on Alpine when checking the current runtime:
 
 ```sh
-sh /usr/local/share/7ktel/7ktel-ril-ownership-audit.sh
+sh /usr/share/7ktel/7ktel-ril-ownership-audit.sh
 ```
 
 A process absent from the report is not proof that no other component can
