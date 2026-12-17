@@ -14,7 +14,7 @@
 #include <unistd.h>
 #include "7ktel/router.h"
 #include "7ktel/dispatch.h"
-#include "7ktel/sim.h"
+#include "7ktel/sim.h"\n#include "7ktel/event.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -78,7 +78,7 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     char route_stats[512];
     char dispatch_stats[768];
     char sim_status[256];
-    char sim_identity[256];
+    char sim_identity[256];\n    char event_stats[256];\n    const struct ktel_event_bus *events;
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
@@ -134,7 +134,7 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
         else
             send_error(fd, "internal_error");
     }
-    else if (strcmp(request, "7KTEL/1 dispatch-stats") == 0) {
+    else if (strcmp(request, "7KTEL/1 event-stats") == 0) {\n        int n = snprintf(event_stats, sizeof(event_stats),\n            "{\\\"api_version\\\":\\\"1\\\",\\\"queued\\\":%zu,\\\"dropped\\\":%zu,\\\"capacity\\\":%u,\\\"hardware_access\\\":false}\\n",\n            ktel_event_queued(events), ktel_event_dropped(events), KTEL_EVENT_QUEUE_CAPACITY);\n        if (n > 0 && (size_t)n < sizeof(event_stats)) response = event_stats;\n        else send_error(fd, "internal_error");\n    }\n    else if (strcmp(request, "7KTEL/1 dispatch-stats") == 0) {
         int n = snprintf(dispatch_stats, sizeof(dispatch_stats),
             "{\"api_version\":\"1\",\"dispatcher\":\"ready\","
             "\"hardware_access\":false,\"routes\":{"
@@ -247,7 +247,7 @@ static void handle_client(int fd, const struct ktel_router *router, const struct
         return;
     }
     request[used] = '\0';
-    reply(fd, request, router, dispatcher, sim, identity);
+    reply(fd, request, router, dispatcher, sim, identity, events);
 }
 
 static int serve(const char *path)
@@ -259,13 +259,13 @@ static int serve(const char *path)
     struct ktel_router *router;
     struct ktel_dispatcher *dispatcher;
     struct ktel_sim_state sim;
-    struct ktel_sim_identity identity;
+    struct ktel_sim_identity identity;\n    struct ktel_event_bus *events;
 
     if (safe_socket_path(path) != 0) return 2;
     router = ktel_router_create();
     if (!router) { perror("router initialization"); return 1; }
     ktel_sim_state_init(&sim);
-    ktel_sim_identity_init(&identity);
+    ktel_sim_identity_init(&identity);\n    events = ktel_event_bus_create();\n    if (!events) { perror("event bus initialization"); ktel_router_destroy(router); return 1; }
     dispatcher = ktel_dispatcher_create(router);
     if (!dispatcher) { perror("dispatcher initialization"); ktel_router_destroy(router); return 1; }
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -297,7 +297,7 @@ static int serve(const char *path)
             if (stopping) break;
             perror("accept"); break;
         }
-        handle_client(client, router, dispatcher, &sim, &identity);
+        handle_client(client, router, dispatcher, &sim, &identity, events);
         close(client);
     }
     close(server);
