@@ -18,3 +18,13 @@ than fabricated values.
 
 Unit tests use a temporary sysfs-shaped directory; they do not require modem
 hardware.
+
+
+## Address collection
+
+When an `rmnet` interface is selected, the daemon also reads its assigned
+IPv4 and IPv6 addresses through the operating system interface-address table
+(`getifaddrs`). Empty strings mean no address of that family was observed.
+Addresses are interface metadata only; they do not prove DNS or Internet
+reachability, LTE registration, or an active modem packet session. Collection
+is read-only and limited to the selected `rmnet0`–`rmnet7` interface.

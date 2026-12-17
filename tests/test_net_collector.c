@@ -30,6 +30,9 @@ int main(void)
     snprintf(path, sizeof(path), "%s/rmnet2/operstate", root); write_file(path, "up\n");
     snprintf(path, sizeof(path), "%s/rmnet2/statistics/rx_bytes", root); write_file(path, "12345\n");
     snprintf(path, sizeof(path), "%s/rmnet2/statistics/tx_bytes", root); write_file(path, "6789\n");
+    { char ip4[KTEL_DATA_IPV4_MAX+1u], ip6[KTEL_DATA_IPV6_MAX+1u];
+      assert(ktel_net_read_addresses("lo", ip4, sizeof(ip4), ip6, sizeof(ip6)) == 0);
+      assert(strcmp(ip4, "127.0.0.1") == 0); }
     ktel_data_state_init(&state);
     assert(ktel_net_collect(root, &state) == 0);
     assert(state.interface_state == KTEL_IF_UP);

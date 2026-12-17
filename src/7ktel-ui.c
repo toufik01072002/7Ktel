@@ -4,6 +4,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "7ktel/client.h"
+#include "7ktel/data_state.h"
 
 enum page { HOME, DATA, SIM, SETTINGS, APN_EDIT };
 static const char *fonts[] = {
@@ -92,12 +93,14 @@ static void apn_status(char *state,size_t state_cap,char *apn,size_t apn_cap,cha
         snprintf(apn,apn_cap,"--"); snprintf(auth,auth_cap,"--");
     }
 }
-static void data_status(char *registration,size_t reg_cap,char *technology,size_t rat_cap,char *session,size_t session_cap) {
+static void data_status(char *registration,size_t reg_cap,char *technology,size_t rat_cap,char *session,size_t session_cap,char *ipv4,size_t ipv4_cap,char *ipv6,size_t ipv6_cap) {
  char response[KTEL_CLIENT_RESPONSE_MAX];
- if(ktel_client_request(NULL,"data-status",response,sizeof(response))!=0){snprintf(registration,reg_cap,"Indisponible");snprintf(technology,rat_cap,"Indisponible");snprintf(session,session_cap,"Indisponible");return;}
+ if(ktel_client_request(NULL,"data-status",response,sizeof(response))!=0){snprintf(registration,reg_cap,"Indisponible");snprintf(technology,rat_cap,"Indisponible");snprintf(session,session_cap,"Indisponible");snprintf(ipv4,ipv4_cap,"--");snprintf(ipv6,ipv6_cap,"--");return;}
  json_field(response,"registration",registration,reg_cap,"unknown");
  json_field(response,"technology",technology,rat_cap,"unknown");
  json_field(response,"session",session,session_cap,"unknown");
+ json_field(response,"ipv4",ipv4,ipv4_cap,"--");
+ json_field(response,"ipv6",ipv6,ipv6_cap,"--");
 }
 static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
                  const char *head,const char *value,const char *detail) {
@@ -117,6 +120,7 @@ int main(int argc,char **argv) {
     char ifname[16],state[32],carrier[16],rx[32],tx[32];
     char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
+    char ipv4[KTEL_DATA_IPV4_MAX+1u]="--",ipv6[KTEL_DATA_IPV6_MAX+1u]="--";
     SDL_Color white={245,248,255,255},muted={160,176,198,255};
     if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.1.0"); return 0; }
     if(argc!=1) { fprintf(stderr,"Usage: %s [--version]\n",argv[0]); return 2; }
@@ -153,7 +157,7 @@ int main(int argc,char **argv) {
             }
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT && current!=APN_EDIT) current=(enum page)((current+1)%4);
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) current=(enum page)((current+3)%4);
-            if(current==DATA && y>=990 && y<1070) {
+            if(current==DATA && y>=1080 && y<1160) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
             } else if(current==APN_EDIT && y>=190 && y<710) {
                 edit_field=(y-190)/130; if(edit_field>3) edit_field=3;
@@ -191,7 +195,7 @@ int main(int argc,char **argv) {
             else snprintf(daemon_text,sizeof(daemon_text),"Reponse du service recue");
             network(ifname,state,carrier,rx,tx);
             apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
-            data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state));
+            data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
             refresh=SDL_GetTicks();
         }
         rect(ren,0,0,w,h,12,19,30);
@@ -220,8 +224,10 @@ int main(int argc,char **argv) {
             label(ren,font,apn_auth,240,880,w-262,white);
             label(ren,font,"Porteur detecte:",22,920,180,muted);
             label(ren,font,carrier,205,920,w-227,white);
-            rect(ren,22,990,w-44,78,35,82,115);
-            label(ren,font,"MODIFIER LE PROFIL APN",42,1014,w-84,white);
+            label(ren,font,"IPv4:",22,960,100,muted); label(ren,font,ipv4,130,960,w-152,white);
+            label(ren,font,"IPv6:",22,1000,100,muted); label(ren,font,ipv6,130,1000,w-152,white);
+            rect(ren,22,1080,w-44,78,35,82,115);
+            label(ren,font,"MODIFIER LE PROFIL APN",42,1104,w-84,white);
         } else if(current==APN_EDIT) {
             label(ren,font,"Configuration du profil APN",22,130,w-44,white);
             card(ren,font,22,190,w-44,112,"NOM DU PROFIL",edit_name[0]?edit_name:"Saisir le nom","Toucher pour saisir");

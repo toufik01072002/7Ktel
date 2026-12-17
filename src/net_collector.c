@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <ifaddrs.h>
+#include <arpa/inet.h>
+#include <net/if.h>
+#include <sys/socket.h>
 
 static int read_text(const char *path, char *out, size_t capacity)
 {
@@ -38,6 +42,41 @@ static int read_counter(const char *path, uint64_t *value)
     if (errno || end == text || *end != '\0') return -EINVAL;
     *value = (uint64_t)parsed;
     return 0;
+}
+
+
+int ktel_net_read_addresses(const char *ifname, char *ipv4, size_t ipv4_size,
+                            char *ipv6, size_t ipv6_size)
+{
+    struct ifaddrs *all = NULL, *it;
+    int found = 0;
+    if (!ifname || !ifname[0] || !ipv4 || !ipv4_size || !ipv6 || !ipv6_size)
+        return -EINVAL;
+    ipv4[0] = '\0';
+    ipv6[0] = '\0';
+    if (getifaddrs(&all) != 0) return -errno;
+    for (it = all; it; it = it->ifa_next) {
+        int family;
+        char address[INET6_ADDRSTRLEN];
+        const void *source;
+        if (!it->ifa_addr || strcmp(it->ifa_name, ifname) != 0) continue;
+        family = it->ifa_addr->sa_family;
+        if (family == AF_INET && !ipv4[0]) {
+            source = &((struct sockaddr_in *)it->ifa_addr)->sin_addr;
+            if (!inet_ntop(AF_INET, source, address, sizeof(address))) continue;
+            if (strlen(address) >= ipv4_size) continue;
+            snprintf(ipv4, ipv4_size, "%s", address);
+            found = 1;
+        } else if (family == AF_INET6 && !ipv6[0]) {
+            source = &((struct sockaddr_in6 *)it->ifa_addr)->sin6_addr;
+            if (!inet_ntop(AF_INET6, source, address, sizeof(address))) continue;
+            if (strlen(address) >= ipv6_size) continue;
+            snprintf(ipv6, ipv6_size, "%s", address);
+            found = 1;
+        }
+    }
+    freeifaddrs(all);
+    return found ? 0 : -ENOENT;
 }
 
 int ktel_net_collect(const char *root, struct ktel_data_state *state)
@@ -81,8 +120,18 @@ int ktel_net_collect(const char *root, struct ktel_data_state *state)
         if (n < 0 || (size_t)n >= sizeof(path)) return -ENAMETOOLONG;
         rc = read_counter(path, &tx);
         if (rc != 0) continue;
-        return ktel_data_state_set_interface(state, name, interface_state, rx, tx);
+        {
+            int set_rc = ktel_data_state_set_interface(state, name, interface_state, rx, tx);
+            if (set_rc != 0) return set_rc;
+            state->ipv4[0] = '\0';
+            state->ipv6[0] = '\0';
+            (void)ktel_net_read_addresses(name, state->ipv4, sizeof(state->ipv4),
+                                          state->ipv6, sizeof(state->ipv6));
+            return 0;
+        }
     }
     (void)ktel_data_state_set_interface(state, NULL, KTEL_IF_UNKNOWN, 0, 0);
+    state->ipv4[0] = '\0';
+    state->ipv6[0] = '\0';
     return -ENOENT;
 }
