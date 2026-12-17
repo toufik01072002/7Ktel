@@ -65,6 +65,7 @@ assert '"sim":"ready"' in data, data
 assert '"source":"local_control"' in data, data
 data = request(b"7KTEL/1 sim-status\n")
 assert '"sim":"ready"' in data, data
+assert '"source":"local_control"' in data, data
 assert '"sequence":1' in data, data
 data = request(b"7KTEL/1 events-next\n")
 assert '"event":"sim_status"' in data, data
