@@ -63,6 +63,35 @@ static void network(char *name,char *state,char *carrier,char *rx,char *tx) {
         sysread(p,tx,32,"--"); return;
     }
 }
+static void json_field(const char *json,const char *key,char *out,size_t cap,const char *fallback) {
+    char marker[64]; const char *p; size_t n=0;
+    if (!json || !key || !out || cap<2) return;
+    snprintf(marker,sizeof(marker),"\"%s\":\"",key);
+    p=strstr(json,marker);
+    if (!p) { snprintf(out,cap,"%s",fallback); return; }
+    p+=strlen(marker);
+    while (p[n] && p[n]!='"' && n+1<cap) { out[n]=p[n]; ++n; }
+    if (p[n]!='"') { snprintf(out,cap,"%s",fallback); return; }
+    out[n]='\0';
+}
+static void apn_status(char *state,size_t state_cap,char *apn,size_t apn_cap,char *auth,size_t auth_cap) {
+    char response[KTEL_CLIENT_RESPONSE_MAX];
+    if (ktel_client_request(NULL,"apn-status",response,sizeof(response))!=0) {
+        snprintf(state,state_cap,"Service indisponible");
+        snprintf(apn,apn_cap,"--"); snprintf(auth,auth_cap,"--"); return;
+    }
+    if (strstr(response,"\"profile_state\":\"ready\"")) {
+        snprintf(state,state_cap,"Profil configure");
+        json_field(response,"apn",apn,apn_cap,"--");
+        json_field(response,"auth",auth,auth_cap,"--");
+    } else if (strstr(response,"\"profile_state\":\"absent\"")) {
+        snprintf(state,state_cap,"Aucun profil");
+        snprintf(apn,apn_cap,"Non configure"); snprintf(auth,auth_cap,"--");
+    } else {
+        snprintf(state,state_cap,"Profil indisponible");
+        snprintf(apn,apn_cap,"--"); snprintf(auth,auth_cap,"--");
+    }
+}
 static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
                  const char *head,const char *value,const char *detail) {
     SDL_Color a={245,248,255,255}, b={160,176,198,255};
@@ -76,6 +105,7 @@ int main(int argc,char **argv) {
     enum page current=HOME; int running=1,w=720,h=1560; Uint32 refresh=0;
     int daemon_ok=0; char daemon_text[96]="Service modem indisponible";
     char ifname[16],state[32],carrier[16],rx[32],tx[32];
+    char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
     SDL_Color white={245,248,255,255},muted={160,176,198,255};
     if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.1.0"); return 0; }
     if(argc!=1) { fprintf(stderr,"Usage: %s [--version]\n",argv[0]); return 2; }
@@ -110,7 +140,9 @@ int main(int argc,char **argv) {
             else if(strstr(response,"\"hardware_access\":false"))
                 snprintf(daemon_text,sizeof(daemon_text),"API active - modem materiel non integre");
             else snprintf(daemon_text,sizeof(daemon_text),"Reponse du service recue");
-            network(ifname,state,carrier,rx,tx); refresh=SDL_GetTicks();
+            network(ifname,state,carrier,rx,tx);
+            apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
+            refresh=SDL_GetTicks();
         }
         rect(ren,0,0,w,h,12,19,30);
         rect(ren,0,0,w,104,18,28,43);
@@ -131,9 +163,11 @@ int main(int argc,char **argv) {
             card(ren,font,22,178,w-44,142,"SESSION MOBILE","Non activee","Aucune activation envoyee au modem");
             card(ren,font,22,336,w-44,142,"INTERFACE RESEAU",ifname,state);
             card(ren,font,22,494,w-44,142,"RX / TX (octets)",rx,tx);
-            label(ren,font,"Porteur detecte:",22,660,180,muted);
-            label(ren,font,carrier,205,660,w-227,white);
-            label(ren,font,"Gestion APN: prochaine fonctionnalite.",22,720,w-44,muted);
+            card(ren,font,22,660,w-44,142,"PROFIL APN",apn,apn_state);
+            label(ren,font,"Authentification:",22,820,210,muted);
+            label(ren,font,apn_auth,240,820,w-262,white);
+            label(ren,font,"Porteur detecte:",22,870,180,muted);
+            label(ren,font,carrier,205,870,w-227,white);
         } else if(current==SIM) {
             label(ren,font,"Carte SIM",22,130,w-44,white);
             card(ren,font,22,184,w-44,160,"ETAT SIM","Non verifiee","Backend modem reel requis");
