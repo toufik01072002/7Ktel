@@ -118,7 +118,7 @@ data = request(b"7KTEL/1 enable-modem\n")
 assert '"error":"unsupported_request"' in data, data
 data = request(b"7KTEL/2 status\n")
 assert '"error":"unsupported_request"' in data, data
-data = request(b"x" * 129 + b"\n")
+data = request(b"x" * 513 + b"\n")
 assert '"error":"request_too_large"' in data, data
 PY
 [ "$(stat -c '%a' "$TMP")" = 660 ]
