@@ -139,9 +139,10 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     else if (strcmp(request, "7KTEL/1 sim-status") == 0) {
         int n = snprintf(sim_status, sizeof(sim_status),
             "{\"api_version\":\"1\",\"sim\":\"%s\","
-            "\"source\":\"offline\",\"sequence\":%llu,"
+            "\"source\":\"%s\",\"sequence\":%llu,"
             "\"hardware_access\":false}\n",
             ktel_sim_status_name(sim->status),
+            ktel_sim_service_source(sim_service),
             (unsigned long long)sim->sequence);
         if (n > 0 && (size_t)n < sizeof(sim_status))
             response = sim_status;
