@@ -53,12 +53,12 @@ jobs:
               grep -E 'DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|SetLteAttachProfile|SetLteDataCallType|IpcTxSetDataCall|SetMobileDataSetting|CreateIoChannel|HalIoChannel4Open|SockUnixIoChannel4Open|SockMHIIoChannel4Open|DevIoctlIoChannel4Read' |
               sort -u |
               while read -r address size mangled; do
-                demangled="$(printf '%s\\n' "$mangled" | c++filt)"
+                demangled="$(echo "$mangled" | c++filt)"
                 case "$demangled" in
                   *DataCallManager*DoSetupDataCall*|*LteEpdgDataCallManager*DoSetupDataCall*|*DataCallManager*DoSetAllowData*|*DataCallManager*DoSetInitialAttachApn*|*DataCallManager*DoAttach*|*DataCallManager*DoDetach*|*DataCallManager*OnPsAttachDone*|*DataCallManager*OnPsDetachDone*|*DataCallManager*OnPsStateChanged*|*ModemProxy*SetLteAttachProfile*|*ModemProxy*SetLteDataCallType*|*IpcProtocol4*IpcTxSetDataCall*|*IpcModem*SetMobileDataSetting*|*IpcModem*CreateIoChannel*|*HalIoChannel*Open*|*SockUnixIoChannel*Open*|*SockMHIIoChannel*Open*|*DevIoctlIoChannel*Read*)
                     start=$((16#$address))
                     end=$((start + 16#$size))
-                    printf '\\n#### %s (0x%x, %u bytes)\\n' "$demangled" "$start" "$((16#$size))"
+                    printf '\n#### %s (0x%x, %u bytes)\n' "$demangled" "$start" "$((16#$size))"
                     objdump -d --start-address="$start" --stop-address="$end" "$binary" || true
                     ;;
                 esac
