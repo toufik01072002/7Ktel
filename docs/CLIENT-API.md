@@ -56,9 +56,27 @@ JSON response unchanged:
 
 The supported commands are `status`, `version`, `sim-status`, `sim-set-unknown`, `sim-set-absent`, `sim-set-not-ready`, `sim-set-pin-required`, `sim-set-puk-required`, `sim-set-ready`, `sim-set-error`,
 `sim-identity`, `event-stats`, `events-next`, `route-stats`, and
-`dispatch-stats`. The optional `--socket` argument selects an alternate
+`dispatch-stats`, `data-control-status`, `data-enable`, and `data-disable`. The optional `--socket` argument selects an alternate
 absolute Unix socket path. A daemon/API error is returned as JSON; transport
 errors are reported on standard error with a nonzero exit status.
+
+## Independent mobile-data control (API v1)
+
+The touchscreen and CLI use the following commands independently of
+`telephony-ui` and its legacy socket:
+
+- `data-control-status`: returns the controller state and whether a verified
+  hardware backend is available;
+- `data-enable`: requests packet-data activation;
+- `data-disable`: requests packet-data deactivation.
+
+The current backend is deliberately fail-closed: it reports
+`state=unavailable`, `backend_available=false`, and returns
+`data_backend_unavailable` for both write commands. It does not send guessed
+SIPC commands or claim that packet data changed. The UI enables the toggle
+only when the backend is available and its state is explicitly confirmed as
+`enabled` or `disabled`. A successful command response must be followed by
+a matching state read-back before the UI can display the new state.
 
 ## SIM state control (API v1)
 
