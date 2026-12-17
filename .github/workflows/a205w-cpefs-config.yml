@@ -101,9 +101,9 @@ jobs:
                     debugdir="/tmp/$base-$safe-7zip-contents"
                     mkdir -p "$debugdir"
                     7zz l "$input" > "evidence/scans/$safe.7zip-list.txt" 2>&1 || true
-                    7zz x -y -o"$debugdir" "$input" > "evidence/scans/$safe.7zip-extract.txt" 2>&1 || true
+                    timeout 120s 7zz x -y -o"$debugdir" "$input" > "evidence/scans/$safe.7zip-extract.txt" 2>&1 || true
                     repaired="/tmp/$base-$safe.repaired.zip"
-                    zip -FF "$input" --out "$repaired" > "evidence/scans/$safe.zip-repair.txt" 2>&1 || true
+                    timeout 90s zip -FF "$input" --out "$repaired" > "evidence/scans/$safe.zip-repair.txt" 2>&1 || true
                     if [ -s "$repaired" ]; then
                       7zz x -y -o"$debugdir/repaired" "$repaired" > "evidence/scans/$safe.repaired-extract.txt" 2>&1 || true
                     fi
@@ -119,6 +119,20 @@ jobs:
                       fi
                       if [ "$inner_name" = "cp.xml" ]; then
                         cp "$inner" evidence/extracted/cp.xml
+                      fi
+                      if file "$inner" | grep -qi 'ext[234] filesystem'; then
+                        nested_find="evidence/scans/$safe.$inner_safe.nested-cp-xml-find.txt"
+                        debugfs -R 'find / -name cp.xml' "$inner" > "$nested_find" 2>&1 || true
+                        while IFS= read -r nested_path; do
+                          [ -n "$nested_path" ] || continue
+                          nested_out="evidence/extracted/$safe.$inner_safe.cp.xml"
+                          if debugfs -R "dump $nested_path $nested_out" "$inner" > "evidence/scans/$safe.$inner_safe.nested-dump.txt" 2>&1; then
+                            if [ -s "$nested_out" ]; then
+                              echo "Extracted nested $nested_path from $inner_name" |
+                                tee -a evidence/candidates.txt
+                            fi
+                          fi
+                        done < <(grep -oE '/[^[:space:]]*cp[.]xml' "$nested_find" | sort -u)
                       fi
                     done
                   fi
