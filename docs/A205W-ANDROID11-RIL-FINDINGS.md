@@ -8,7 +8,7 @@ Samsung's update catalogue identifies SM-A205W build `A205WVLSCCWD1` as Android 
 
 The public repository [Roynas-Android-Playground/vendor_samsung_exynos7885-common](https://github.com/Roynas-Android-Playground/vendor_samsung_exynos7885-common), branch `bumblebee`, contains a 64-bit `vendor/lib64/libsec-ril.so` plus Samsung RIL and baseband support files.
 
-The related [Roynas A20 device proprietary-files manifest](https://github.com/Roynas-Android-Playground/device_samsung_a20/blob/thirteen/proprietary-files.txt) explicitly identifies its device-specific blobs as originating from `samsung/a20cis/a20:11/RP1A.200720.012/A205FNXXSBCWC3`. This establishes an Android 11 A20-family reference, but it is A205FN, not A205W. The shared Exynos7885 RIL is therefore a comparison candidate, not proven byte-for-byte or protocol-identical to `A205WVLSCCWD1`.
+The shared vendor tree's own [common-device proprietary-files manifest](https://github.com/Roynas-Android-Playground/device_samsung_exynos7885-common/blob/bumblebee/proprietary-files.txt) identifies its common blobs as originating from `samsung/a30cis/a30:11/RP1A.200720.012/A305FNXXS6CWA3` (Android 11). The separate [A20 device proprietary-files manifest](https://github.com/Roynas-Android-Playground/device_samsung_a20/blob/thirteen/proprietary-files.txt) identifies its device-specific blobs as originating from `samsung/a20cis/a20:11/RP1A.200720.012/A205FNXXSBCWC3`. Thus the shared RIL binary is an A305FN/Exynos7885 common reference, while A20-specific blobs in that ROM tree are A205FN. Neither source is the exact SM-A205W `A205WVLSCCWD1` firmware.
 
 ## Findings from the shared 64-bit RIL
 
