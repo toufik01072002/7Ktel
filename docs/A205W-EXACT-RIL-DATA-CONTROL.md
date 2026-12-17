@@ -150,4 +150,14 @@ The CP package contains `modem.bin.lz4` and `modem_debug.bin.lz4`. The modem bin
 Evidence artifact: `exact-a205w-cpefs-config-evidence`, Actions run 50183048188.
 
 
-The follow-up inspection also extracts the exact `A20_CAN_SINGLE.pit` table from the CSC package and runs the pinned Samsung tooling's PIT parser. This should identify the firmware's actual CPEFS partition entry (name, partition ID and image/size metadata), so the next extraction step can target the correct partition rather than guessing from a partition label.
+The exact `A20_CAN_SINGLE.pit` table has now been extracted from the CSC package and parsed with the pinned Samsung tooling. The target PIT reports:
+
+- Partition name: `CPEFS`
+- Partition ID: `5`
+- Device type: MMC
+- Start block: `114688`
+- Partition block count: `16384` (8 MiB at 512-byte sectors)
+- Flash filename: empty
+- FOTA filename: empty
+
+This proves the partition's location and size in the target PIT, but the CP/CSC package inventory does not provide a CPEFS image to extract. Do not treat the PIT entry as the CPEFS contents and do not read or write the live partition as part of this offline audit. The next investigation is limited to recovering the exact modem-debug configuration archive and determining whether it contains a usable `cp.xml`; if not, a read-only, user-authorized acquisition path for the device's existing CPEFS contents must be designed separately.
