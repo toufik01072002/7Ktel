@@ -114,6 +114,7 @@ const char *ktel_transport_result_string(ktel_transport_result_t result)
     case KTEL_TRANSPORT_CLOSED: return "closed";
     case KTEL_TRANSPORT_IO_ERROR: return "io-error";
     case KTEL_TRANSPORT_NO_MEMORY: return "no-memory";
+    case KTEL_TRANSPORT_BUFFER_TOO_SMALL: return "buffer-too-small";
     default: return "unknown";
     }
 }

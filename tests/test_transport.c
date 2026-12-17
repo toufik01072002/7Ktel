@@ -30,7 +30,7 @@ static void test_lifecycle_and_binary_frames(void)
     assert(memcmp(buffer, tx, sizeof(tx)) == 0);
 
     assert(ktel_transport_sim_inject_rx(sim, tx, sizeof(tx)) == KTEL_TRANSPORT_OK);
-    assert(ktel_transport_receive(transport, buffer, 2, &length) == KTEL_TRANSPORT_INVALID);
+    assert(ktel_transport_receive(transport, buffer, 2, &length) == KTEL_TRANSPORT_BUFFER_TOO_SMALL);
     assert(length == 0);
     assert(ktel_transport_sim_rx_depth(sim) == 1);
     assert(ktel_transport_receive(transport, buffer, sizeof(buffer), &length) == KTEL_TRANSPORT_OK);
@@ -110,11 +110,20 @@ static void test_backend_failures(void)
     ktel_transport_destroy(transport);
 }
 
+static void test_result_strings(void)
+{
+    assert(strcmp(
+        ktel_transport_result_string(KTEL_TRANSPORT_BUFFER_TOO_SMALL),
+        "buffer-too-small"
+    ) == 0);
+}
+
 int main(void)
 {
     test_lifecycle_and_binary_frames();
     test_capacity_and_invalid_api();
     test_backend_failures();
+    test_result_strings();
     puts("transport tests: ok");
     return 0;
 }

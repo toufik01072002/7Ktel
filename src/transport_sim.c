@@ -77,7 +77,7 @@ static ktel_transport_result_t queue_pop(
         return KTEL_TRANSPORT_AGAIN;
     frame = &queue->frames[queue->head];
     if (capacity < frame->length)
-        return KTEL_TRANSPORT_INVALID;
+        return KTEL_TRANSPORT_BUFFER_TOO_SMALL;
     memcpy(buffer, frame->data, frame->length);
     *out_length = frame->length;
     free(frame->data);

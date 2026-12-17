@@ -30,7 +30,8 @@ typedef enum {
     KTEL_TRANSPORT_NOT_READY,
     KTEL_TRANSPORT_CLOSED,
     KTEL_TRANSPORT_IO_ERROR,
-    KTEL_TRANSPORT_NO_MEMORY
+    KTEL_TRANSPORT_NO_MEMORY,
+    KTEL_TRANSPORT_BUFFER_TOO_SMALL
 } ktel_transport_result_t;
 
 typedef enum {
@@ -47,6 +48,7 @@ typedef enum {
  * - write_frame consumes/copies the bytes before returning KTEL_TRANSPORT_OK.
  * - read_frame writes at most capacity bytes and sets *out_length.
  * - read_frame returns AGAIN when no complete frame is available.
+ * - read_frame returns BUFFER_TOO_SMALL without consuming the pending frame.
  * - backend implementations must not retain caller-owned buffers.
  *
  * This vtable is for the daemon/backend boundary. Feature modules should use
