@@ -15,3 +15,13 @@ This storage module does not access SIM/modem/IPC devices, send modem commands,
 activate a packet-data session, or configure network interfaces, routes, or DNS.
 LTE activation remains blocked until the real modem transport and packet-data
 protocol are independently verified.
+
+
+The daemon exposes `7KTEL/1 apn-status` as a read-only profile query. It
+reports `absent`, `unavailable`, or `ready`; a ready response contains only the
+profile name, APN, and authentication mode. Username and password are cleared
+from the in-memory profile before the response is sent and are never returned.
+The profile path defaults to `/etc/7ktel/apn-profile` and can be overridden
+with `--apn-profile` using an absolute path for controlled deployments/tests.
+This API reports configuration only: it does not register on a network or
+activate mobile data.

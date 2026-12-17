@@ -17,10 +17,13 @@
 #include "7ktel/sim.h"
 #include "7ktel/sim_service.h"
 #include "7ktel/event.h"
+#include "7ktel/apn.h"
+#include "7ktel/apn_store.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
 #define DEFAULT_SOCKET "/run/7ktel/modemd.sock"
+#define DEFAULT_APN_PROFILE "/etc/7ktel/apn-profile"
 #define REQUEST_MAX 128
 #define REQUEST_TIMEOUT_MS 2000
 
@@ -74,7 +77,7 @@ static void send_error(int fd, const char *error)
         (void)send_all(fd, response, (size_t)n);
 }
 
-static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, struct ktel_sim_service *sim_service, struct ktel_event_bus *events)
+static void reply(int fd, const char *request, const char *apn_profile_path, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, struct ktel_sim_service *sim_service, struct ktel_event_bus *events)
 {
     const char *response = NULL;
     char route_stats[512];
@@ -83,12 +86,30 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     char sim_identity[256];
     char event_stats[256];
     char event_next[320];
+    char apn_status[512];
     const struct ktel_sim_state *sim = ktel_sim_service_state(sim_service);
     const struct ktel_sim_identity *identity = ktel_sim_service_identity(sim_service);
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
                    "\"hardware_access\":false,\"transport\":\"not_initialized\"}\n";
+    else if (strcmp(request, "7KTEL/1 apn-status") == 0) {
+        struct ktel_apn_profile profile = {0};
+        int rc = ktel_apn_store_load(apn_profile_path, &profile);
+        int n;
+        if (rc == -ENOENT) {
+            response = "{\"api_version\":\"1\",\"profile_state\":\"absent\",\"configured\":false,\"hardware_access\":false}\\n";
+        } else if (rc != 0) {
+            response = "{\"api_version\":\"1\",\"profile_state\":\"unavailable\",\"configured\":false,\"hardware_access\":false}\\n";
+        } else {
+            n = snprintf(apn_status, sizeof(apn_status),
+                "{\"api_version\":\"1\",\"profile_state\":\"ready\",\"configured\":true,\"name\":\"%s\",\"apn\":\"%s\",\"auth\":\"%s\",\"credentials_exposed\":false,\"hardware_access\":false}\\n",
+                profile.name, profile.apn, ktel_apn_auth_name(profile.auth));
+            ktel_apn_profile_clear_secrets(&profile);
+            if (n > 0 && (size_t)n < sizeof(apn_status)) response = apn_status;
+            else send_error(fd, "internal_error");
+        }
+    }
     else if (strcmp(request, "7KTEL/1 version") == 0)
         response = "{\"api_version\":\"1\",\"version\":\"" VERSION "\","
                    "\"hardware_access\":false}\n";
@@ -251,7 +272,7 @@ static int remaining_ms(const struct timespec *deadline)
     return (int)((ns + 999999LL) / 1000000LL);
 }
 
-static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, struct ktel_sim_service *sim_service, struct ktel_event_bus *events)
+static void handle_client(int fd, const char *apn_profile_path, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, struct ktel_sim_service *sim_service, struct ktel_event_bus *events)
 {
     char request[REQUEST_MAX + 1];
     size_t used = 0;
@@ -308,10 +329,10 @@ static void handle_client(int fd, const struct ktel_router *router, const struct
         return;
     }
     request[used] = '\0';
-    reply(fd, request, router, dispatcher, sim_service, events);
+    reply(fd, request, apn_profile_path, router, dispatcher, sim_service, events);
 }
 
-static int serve(const char *path)
+static int serve(const char *path, const char *apn_profile_path)
 {
     int server;
     struct sockaddr_un addr;
@@ -364,7 +385,7 @@ static int serve(const char *path)
             if (stopping) break;
             perror("accept"); break;
         }
-        handle_client(client, router, dispatcher, &sim_service, events);
+        handle_client(client, apn_profile_path, router, dispatcher, &sim_service, events);
         close(client);
     }
     close(server);
@@ -378,6 +399,7 @@ static int serve(const char *path)
 int main(int argc, char **argv)
 {
     const char *path = DEFAULT_SOCKET;
+    const char *apn_profile_path = DEFAULT_APN_PROFILE;
     int i, run = 0;
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         puts("7ktel-modemd " VERSION " (API v" API_VERSION ")"); return 0;
@@ -389,6 +411,7 @@ int main(int argc, char **argv)
     for (i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--serve") == 0) run = 1;
         else if (strcmp(argv[i], "--socket") == 0 && i + 1 < argc) path = argv[++i];
+        else if (strcmp(argv[i], "--apn-profile") == 0 && i + 1 < argc) apn_profile_path = argv[++i];
         else {
             fprintf(stderr, "Usage: %s --check|--version|--serve [--socket ABSOLUTE_PATH]\n", argv[0]);
             return 2;
@@ -398,5 +421,9 @@ int main(int argc, char **argv)
         fprintf(stderr, "Use --check, --version, or --serve\n");
         return 2;
     }
-    return serve(path);
+    if (apn_profile_path[0] != '/') {
+        fprintf(stderr, "APN profile path must be absolute\\n");
+        return 2;
+    }
+    return serve(path, apn_profile_path);
 }

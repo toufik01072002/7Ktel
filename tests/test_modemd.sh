@@ -4,13 +4,17 @@ BIN="$1"
 "$BIN" --check
 "$BIN" --version | grep -q '^7ktel-modemd 0.2.0 (API v1)$'
 TMP="${TMPDIR:-/tmp}/7ktel-modemd-test-$$.sock"
-LOG="${TMPDIR:-/tmp}/7ktel-modemd-test-$$.log"
-"$BIN" --serve --socket "$TMP" > /dev/null 2>"$LOG" &
+LOG="${TMPDIR:-/tmp}/7ktel-modemd-test-$.log"
+APNDIR="${TMPDIR:-/tmp}/7ktel-apn-test-$"
+APNFILE="$APNDIR/profile"
+mkdir -m 700 "$APNDIR"
+"$BIN" --serve --socket "$TMP" --apn-profile "$APNFILE" > /dev/null 2>"$LOG" &
 PID=$!
 cleanup() {
   kill "$PID" 2>/dev/null || true
   wait "$PID" 2>/dev/null || true
-  rm -f "$TMP" "$LOG"
+  rm -f "$TMP" "$LOG" "$APNFILE"
+  rmdir "$APNDIR" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 i=0
@@ -37,6 +41,10 @@ idle.connect(path)
 timeout_data = idle.recv(1024).decode()
 idle.close()
 assert '"error":"request_timeout"' in timeout_data, timeout_data
+data = request(b"7KTEL/1 apn-status\n")
+assert '"profile_state":"absent"' in data, data
+assert '"configured":false' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 status\n")
 assert '"api_version":"1"' in data, data
 assert '"service":"7ktel-modemd"' in data, data
