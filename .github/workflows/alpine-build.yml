@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     container: alpine:3.24
     steps:
       - name: Install toolchain
@@ -21,5 +21,23 @@ jobs:
         run: make
       - name: Smoke tests
         run: make check
+      - name: Verify AArch64 binaries
+        run: |
+          test "$(uname -m)" = "aarch64"
+          file build/7ktel build/7ktel-modemd build/7ktelctl build/7ktel-ui
+      - name: Stage installable Alpine tree
+        run: |
+          make DESTDIR="$PWD/stage" install
+          mkdir -p dist
+          tar -C stage -czf dist/7ktel-alpine-aarch64.tar.gz .
+          sha256sum dist/7ktel-alpine-aarch64.tar.gz > dist/SHA256SUMS
+      - name: Upload Alpine AArch64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7ktel-alpine-aarch64
+          path: |
+            dist/7ktel-alpine-aarch64.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error
       - name: Version
         run: ./build/7ktel version
