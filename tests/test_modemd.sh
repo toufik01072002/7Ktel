@@ -64,6 +64,9 @@ assert '"queued":0' in data, data
 assert '"dropped":0' in data, data
 assert '"capacity":32' in data, data
 assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 events-next\n")
+assert '"empty":true' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 dispatch-stats\n")
 assert '"dispatcher":"ready"' in data, data
 assert '"fmt":{"registered":false,"delivered":0}' in data, data
