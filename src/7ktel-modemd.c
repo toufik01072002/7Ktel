@@ -121,10 +121,10 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     }
     else if (strcmp(request, "7KTEL/1 sim-identity") == 0) {
         int n = snprintf(sim_identity, sizeof(sim_identity),
-            "{\\"api_version\\":\\"1\\",\\"iccid_available\\":false,"
-            "\\"imsi_available\\":false,\\"authentication\\":\\"unknown\\","
-            "\\"source\\":\\"offline\\",\\"sequence\\":0,"
-            "\\"identifiers_exposed\\":false,\\"hardware_access\\":false}\\n");
+            "{\"api_version\":\"1\",\"iccid_available\":false,"
+            "\"imsi_available\":false,\"authentication\":\"unknown\","
+            "\"source\":\"offline\",\"sequence\":0,"
+            "\"identifiers_exposed\":false,\"hardware_access\":false}\n");
         if (n > 0 && (size_t)n < sizeof(sim_identity))
             response = sim_identity;
         else
