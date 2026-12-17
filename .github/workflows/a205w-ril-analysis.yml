@@ -18,6 +18,11 @@ jobs:
       - name: Checkout 7Ktel
         uses: actions/checkout@v4
 
+      - name: Install ARM disassemblers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabi binutils-aarch64-linux-gnu
+
       - name: Fetch public A205W vendor reference
         run: |
           git clone --depth 1 --branch a20cs-user-9-PPR1.180610.011-A205WVLU3ASK2-release-keys \
@@ -42,6 +47,11 @@ jobs:
               fi
               file "$binary"
               readelf -h "$binary" || true
+              if readelf -h "$binary" | grep -q 'ELF32'; then
+                objdump_tool=arm-linux-gnueabi-objdump
+              else
+                objdump_tool=aarch64-linux-gnu-objdump
+              fi
               echo "### Dynamic symbols relevant to packet data"
               readelf -Ws "$binary" 2>/dev/null | grep -Ei 'DoSetupDataCall|DoDeactivateDataCall|DoGetDataCalls|DoSetInitialAttachApn|DoSetAllowData|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|RouteSetupDataCall|RouteDeactivateDataCall' || true
               echo "### Dynamic symbol table"
@@ -59,7 +69,7 @@ jobs:
                     start=$((16#$address))
                     end=$((start + 16#$size))
                     printf '\n#### %s (0x%x, %u bytes)\n' "$demangled" "$start" "$((16#$size))"
-                    objdump -d --start-address="$start" --stop-address="$end" "$binary" || true
+                    "$objdump_tool" -d --start-address="$start" --stop-address="$end" "$binary" || true
                     ;;
                 esac
               done
@@ -103,6 +113,17 @@ jobs:
             readelf -Ws "$binary" 2>/dev/null | c++filt | grep -Ei 'DataCallManager::(DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged)|IpcModem::(SetMobileDataSetting|CreateIoChannel)|ModemProxy::SetLteAttachProfile|IpcProtocol4::IpcTxSetDataCall' || true
             echo "## Data-call strings"
             strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetInitialAttachApn|SetAllowData|OnPsAttach|OnPsDetach|IpcModem|SockMHIIoChannel|DevIoctlIoChannel|SIPC|PHONET|rmnet|multipdp|pdp' | sort -u || true
+            echo "## Targeted data-call disassembly"
+            readelf -Ws "$binary" 2>/dev/null | awk '$4 == "FUNC" && $7 != "UND" { print $2, $3, $8 }' |
+              grep -E 'DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|SetLteAttachProfile|SetLteDataCallType|SetMobileDataSetting|CreateIoChannel|IpcTxSetDataCall' |
+              sort -u |
+              while read -r address size mangled; do
+                demangled="$(echo "$mangled" | c++filt)"
+                start=$((16#$address))
+                end=$((start + 16#$size))
+                printf '\\n#### %s (0x%x, %u bytes)\\n' "$demangled" "$start" "$((16#$size))"
+                aarch64-linux-gnu-objdump -d --start-address="$start" --stop-address="$end" "$binary" || true
+              done
             echo "## RIL and baseband init"
             for f in \
               vendor-exynos7885-common/proprietary/vendor/etc/init/init.vendor.rilchip.rc \
