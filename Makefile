@@ -43,6 +43,7 @@ $(EVENT_TEST): tests/test_event.c src/event.c include/7ktel/event.h include/7kte
 	./$(ROUTER_TEST)
 	./$(DISPATCH_TEST)
 	./$(SIM_TEST)
+	./$(EVENT_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all
