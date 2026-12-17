@@ -72,7 +72,7 @@ static void send_error(int fd, const char *error)
         (void)send_all(fd, response, (size_t)n);
 }
 
-static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim)
+static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity)
 {
     const char *response = NULL;
     char route_stats[512];
@@ -121,10 +121,14 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     }
     else if (strcmp(request, "7KTEL/1 sim-identity") == 0) {
         int n = snprintf(sim_identity, sizeof(sim_identity),
-            "{\"api_version\":\"1\",\"iccid_available\":false,"
-            "\"imsi_available\":false,\"authentication\":\"unknown\","
-            "\"source\":\"offline\",\"sequence\":0,"
-            "\"identifiers_exposed\":false,\"hardware_access\":false}\n");
+            "{\"api_version\":\"1\",\"iccid_available\":%s,"
+            "\"imsi_available\":%s,\"authentication\":\"%s\","
+            "\"source\":\"offline\",\"sequence\":%llu,"
+            "\"identifiers_exposed\":false,\"hardware_access\":false}\n",
+            ktel_sim_identity_has_iccid(identity) ? "true" : "false",
+            ktel_sim_identity_has_imsi(identity) ? "true" : "false",
+            ktel_sim_authentication_name(identity->authentication),
+            (unsigned long long)identity->sequence);
         if (n > 0 && (size_t)n < sizeof(sim_identity))
             response = sim_identity;
         else
@@ -186,7 +190,7 @@ static int remaining_ms(const struct timespec *deadline)
     return (int)((ns + 999999LL) / 1000000LL);
 }
 
-static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim)
+static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity)
 {
     char request[REQUEST_MAX + 1];
     size_t used = 0;
@@ -243,7 +247,7 @@ static void handle_client(int fd, const struct ktel_router *router, const struct
         return;
     }
     request[used] = '\0';
-    reply(fd, request, router, dispatcher, sim);
+    reply(fd, request, router, dispatcher, sim, identity);
 }
 
 static int serve(const char *path)
@@ -255,11 +259,13 @@ static int serve(const char *path)
     struct ktel_router *router;
     struct ktel_dispatcher *dispatcher;
     struct ktel_sim_state sim;
+    struct ktel_sim_identity identity;
 
     if (safe_socket_path(path) != 0) return 2;
     router = ktel_router_create();
     if (!router) { perror("router initialization"); return 1; }
     ktel_sim_state_init(&sim);
+    ktel_sim_identity_init(&identity);
     dispatcher = ktel_dispatcher_create(router);
     if (!dispatcher) { perror("dispatcher initialization"); ktel_router_destroy(router); return 1; }
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -291,7 +297,7 @@ static int serve(const char *path)
             if (stopping) break;
             perror("accept"); break;
         }
-        handle_client(client, router, dispatcher, &sim);
+        handle_client(client, router, dispatcher, &sim, &identity);
         close(client);
     }
     close(server);
