@@ -11,26 +11,23 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04-arm
-    container: alpine:3.24
     steps:
-      - name: Install toolchain
-        run: apk add --no-cache build-base git python3 pkgconf file sdl2-dev sdl2_ttf-dev
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Compile
-        run: make
-      - name: Smoke tests
-        run: make check
-      - name: Verify AArch64 binaries
+      - name: Build, test and package on Alpine AArch64
         run: |
-          test "$(uname -m)" = "aarch64"
-          file build/7ktel build/7ktel-modemd build/7ktelctl build/7ktel-ui
-      - name: Stage installable Alpine tree
-        run: |
-          make DESTDIR="$PWD/stage" install
-          mkdir -p dist
-          tar -C stage -czf dist/7ktel-alpine-aarch64.tar.gz .
-          sha256sum dist/7ktel-alpine-aarch64.tar.gz > dist/SHA256SUMS
+          docker run --rm --platform linux/arm64 -v "$PWD:/src" -w /src alpine:3.24 sh -euxc '
+            apk add --no-cache build-base git python3 pkgconf file sdl2-dev sdl2_ttf-dev
+            test "$(uname -m)" = "aarch64"
+            make
+            make check
+            ./build/7ktel version
+            file build/7ktel build/7ktel-modemd build/7ktelctl build/7ktel-ui
+            make DESTDIR=/src/stage install
+            mkdir -p /src/dist
+            tar -C /src/stage -czf /src/dist/7ktel-alpine-aarch64.tar.gz .
+            sha256sum /src/dist/7ktel-alpine-aarch64.tar.gz > /src/dist/SHA256SUMS
+          '
       - name: Upload Alpine AArch64 package
         uses: actions/upload-artifact@v4
         with:
