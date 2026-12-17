@@ -1,11 +1,13 @@
 name: Extract exact SM-A205W Android 11 RIL
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - A205W vendor RIL analysis
+    types:
+      - completed
     branches:
       - feature/transport-core-v1
-    paths:
-      - .github/workflows/a205w-exact-firmware-ril.yml
   workflow_dispatch:
 
 permissions:
@@ -13,6 +15,7 @@ permissions:
 
 jobs:
   extract:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, 'trigger exact A205W firmware extraction')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
