@@ -24,9 +24,20 @@ Static ELF inspection confirms these symbols in the shared Exynos7885 `libsec-ri
 - `IpcModem::CreateIoChannel` and `IpcModem::SetMobileDataSetting`
 - `ModemProxy::SetLteAttachProfile`
 
-The binary also contains `SockMHIIoChannel`, `DevIoctlIoChannel`, `rmnet_mhi0`, `pdpContextTable`, and related data-call strings. These identify implementation paths and candidate transport classes, but do not by themselves prove which IO channel is selected on the SM-A205W or which exact modem message payloads are sent.
+The binary also contains `SockMHIIoChannel`, `SockPhonetIoChannel`, `DevIoctlIoChannel`, `rmnet_mhi0`, `pdpContextTable`, and related data-call strings. These identify implementation paths and candidate transport classes, but do not by themselves prove which IO channel is selected on the SM-A205W or which exact modem message payloads are sent.
 
 The RIL init scripts in this common tree start `rild` and a second instance (`rild -c 2`). The baseband init configures the `radio` partition as `/dev/mbin0`, starts `cbd` with `-tss310`, and adjusts `rmnet0` through `rmnet7`. These are Android vendor boot/runtime arrangements, not instructions for 7Ktel to start or take over those services in Alpine.
+
+## Recovered data-control call chain (shared reference only)
+
+Cross-architecture disassembly of the shared 64-bit RIL reveals a concrete internal call path:
+
+- `DataCallManager::DoSetAllowData` creates an internal handler message (the observed handler message type is 142) and routes it through the RIL's asynchronous message/response machinery.
+- `IpcModemImplData::SetMobileDataSetting` requests IPC protocol instance 2, allocates internal RIL transaction type 1311 (`0x51f`), and dispatches to `IpcProtocol41Data::IpcTxSetMobileDataSetting`.
+- `IpcModemImplData::ActivatePdpContext` similarly requests protocol instance 2 and allocates internal RIL transaction type 1301 (`0x515`) before dispatching to the protocol implementation.
+- The corresponding `IpcProtocol41Data` method constructs the modem-facing request structure. The values 142, 1311, and 1301 observed above are internal RIL handler/transaction identifiers, **not established SIPC5 wire message IDs**.
+
+This establishes the vendor software's control-flow architecture, but not the target A205W wire protocol: the shared reference is A205FN/Exynos7885-family material, and protocol instance 2 plus its implementation must be matched to the target's modem configuration before any use. No request payload from this reference is enabled in 7Ktel.
 
 ## Comparison with the Android 9 SM-A205W RIL
 
