@@ -78,6 +78,7 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     char route_stats[512];
     char dispatch_stats[768];
     char sim_status[256];
+    char sim_identity[256];
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
@@ -115,6 +116,17 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
             (unsigned long long)sim->sequence);
         if (n > 0 && (size_t)n < sizeof(sim_status))
             response = sim_status;
+        else
+            send_error(fd, "internal_error");
+    }
+    else if (strcmp(request, "7KTEL/1 sim-identity") == 0) {
+        int n = snprintf(sim_identity, sizeof(sim_identity),
+            "{\\"api_version\\":\\"1\\",\\"iccid_available\\":false,"
+            "\\"imsi_available\\":false,\\"authentication\\":\\"unknown\\","
+            "\\"source\\":\\"offline\\",\\"sequence\\":0,"
+            "\\"identifiers_exposed\\":false,\\"hardware_access\\":false}\\n");
+        if (n > 0 && (size_t)n < sizeof(sim_identity))
+            response = sim_identity;
         else
             send_error(fd, "internal_error");
     }
