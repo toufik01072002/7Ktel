@@ -83,14 +83,14 @@ static void reply(int fd, const char *request, const struct ktel_router *router)
                    "\"hardware_access\":false}\n";
     else if (strcmp(request, "7KTEL/1 route-stats") == 0) {
         int n = snprintf(route_stats, sizeof(route_stats),
-            "{\\"api_version\\":\\"1\\",\\"router\\":\\"ready\\","
-            "\\"hardware_access\\":false,\\"queues\\":{"
-            "\\"fmt\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
-            "\\"rfs\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
-            "\\"data\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
-            "\\"boot\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
-            "\\"dump\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
-            "\\"misc\\":{\\"messages\\":%zu,\\"bytes\\":%zu}}}\\n",
+            "{\"api_version\":\"1\",\"router\":\"ready\","
+            "\"hardware_access\":false,\"queues\":{"
+            "\"fmt\":{\"messages\":%zu,\"bytes\":%zu},"
+            "\"rfs\":{\"messages\":%zu,\"bytes\":%zu},"
+            "\"data\":{\"messages\":%zu,\"bytes\":%zu},"
+            "\"boot\":{\"messages\":%zu,\"bytes\":%zu},"
+            "\"dump\":{\"messages\":%zu,\"bytes\":%zu},"
+            "\"misc\":{\"messages\":%zu,\"bytes\":%zu}}}\n",
             ktel_router_queued_messages(router, KTEL_ROUTE_FMT), ktel_router_queued_bytes(router, KTEL_ROUTE_FMT),
             ktel_router_queued_messages(router, KTEL_ROUTE_RFS), ktel_router_queued_bytes(router, KTEL_ROUTE_RFS),
             ktel_router_queued_messages(router, KTEL_ROUTE_DATA), ktel_router_queued_bytes(router, KTEL_ROUTE_DATA),
