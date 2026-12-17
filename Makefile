@@ -42,7 +42,7 @@ $(CTL): src/7ktelctl.c src/client.c include/7ktel/client.h
 
 $(UI): src/7ktel-ui.c src/client.c include/7ktel/client.h
 	mkdir -p build
-	$(CC) $(CFLAGS) src/7ktel-ui.c src/client.c -o $@ $(pkg-config --cflags --libs sdl2 SDL2_ttf)
+	$(CC) $(CFLAGS) $(pkg-config --cflags sdl2 SDL2_ttf) src/7ktel-ui.c src/client.c -o $@ $(pkg-config --libs sdl2 SDL2_ttf)
 
 $(CLIENT_LIB): src/client.c include/7ktel/client.h
 	mkdir -p build
