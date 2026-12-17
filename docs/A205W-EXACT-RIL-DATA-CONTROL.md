@@ -136,3 +136,15 @@ This report records exact-target static disassembly evidence. It does not claim 
 A separate GitHub Actions workflow, `.github/workflows/a205w-cpefs-config.yml`, now resolves the same exact Samsung FUS version and selectively downloads only the CP and CSC components. It inventories their TAR members, scans modem/filesystem images for CPEFS and `cp.xml` markers, and records any candidate configuration evidence. It does not flash the device or write to any partition.
 
 This is necessary because the AP vendor image alone does not contain the mounted CPEFS configuration used by `ModemFactory::LoadModemConfiguration`. The workflow is intentionally evidence-only; the production backend remains fail-closed until the exact `ModemIntfType` and transport semantics are confirmed.
+
+
+### CP/CSC inventory result
+
+The exact CP/CSC extraction completed successfully in GitHub Actions run [50183048188](https://github.com/toufik01072002/7Ktel/actions/runs/50183048188). Samsung FUS returned the exact target version and the component packages were:
+
+- `CP_A205WVLSCCWD1_CP24120225_CL21984420_QB64566239_REV00_user_low_ship.tar.md5`
+- `CSC_OMC_OYV_A205WOYVCCWD1_CL21984420_QB64566239_REV00_user_low_ship.tar.md5`
+
+The CP package contains `modem.bin.lz4` and `modem_debug.bin.lz4`. The modem binary strings identify `S327APT515`, `S327AP_A205`, and `A205W.001`, independently confirming the exact A205W/S327AP modem firmware family. The CSC package contains `A20_CAN_SINGLE.pit`, `cache.img.lz4`, `omr.img.lz4`, and `product.img.lz4`. The first scan did not recover `cp.xml`; the modem-debug payload is a ZIP archive and the CSC images are Android sparse filesystems, so the workflow has been extended to inspect their contents rather than treating them as opaque blobs.
+
+Evidence artifact: `exact-a205w-cpefs-config-evidence`, Actions run 50183048188.
