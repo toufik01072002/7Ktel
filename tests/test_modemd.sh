@@ -59,6 +59,11 @@ assert '"authentication":"unknown"' in data, data
 assert '"source":"offline"' in data, data
 assert '"identifiers_exposed":false' in data, data
 assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 event-stats\n")
+assert '"queued":0' in data, data
+assert '"dropped":0' in data, data
+assert '"capacity":32' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 dispatch-stats\n")
 assert '"dispatcher":"ready"' in data, data
 assert '"fmt":{"registered":false,"delivered":0}' in data, data
