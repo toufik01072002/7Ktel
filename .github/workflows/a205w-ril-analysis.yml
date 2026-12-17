@@ -50,6 +50,8 @@ jobs:
               strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetInitialAttachApn|SetAllowData|OnPsAttach|OnPsDetach|IpcModem|IoChannel|SIPC|PHONET|rmnet|multipdp|pdp' | sort -u || true
               echo "### Candidate function disassembly (demangled symbol table)"
               readelf -Ws "$binary" 2>/dev/null | awk '$4 == "FUNC" && $7 != "UND" { print $2, $3, $8 }' |
+              grep -E 'DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|SetLteAttachProfile|SetLteDataCallType|IpcTxSetDataCall|SetMobileDataSetting|CreateIoChannel|HalIoChannel4Open|SockUnixIoChannel4Open|SockMHIIoChannel4Open|DevIoctlIoChannel4Read' |
+              sort -u |
               while read -r address size mangled; do
                 demangled="$(printf '%s\\n' "$mangled" | c++filt)"
                 case "$demangled" in
