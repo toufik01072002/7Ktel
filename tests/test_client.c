@@ -9,6 +9,28 @@
 #include <unistd.h>
 #include "7ktel/client.h"
 
+static int read_request(int fd, char *buffer, size_t capacity)
+{
+    size_t used = 0;
+    while (used + 1u < capacity) {
+        ssize_t n = recv(fd, buffer + used, 1u, 0);
+        if (n != 1)
+            return -1;
+        if (buffer[used++] == '\n') {
+            buffer[used] = '\0';
+            return 0;
+        }
+    }
+    buffer[used] = '\0';
+    return -1;
+}
+
+static int send_reply(int fd, const char *reply)
+{
+    size_t length = strlen(reply);
+    return send(fd, reply, length, MSG_NOSIGNAL) == (ssize_t)length ? 0 : -1;
+}
+
 int main(void)
 {
     char path[sizeof(((struct sockaddr_un *)0)->sun_path)];
@@ -29,31 +51,55 @@ int main(void)
     address.sun_family = AF_UNIX;
     memcpy(address.sun_path, path, strlen(path) + 1u);
     assert(bind(server, (struct sockaddr *)&address, sizeof(address)) == 0);
-    assert(listen(server, 1) == 0);
+    assert(listen(server, 2) == 0);
 
     child = fork();
     assert(child >= 0);
     if (child == 0) {
-        int client = accept(server, NULL, NULL);
-        char request[80];
-        size_t used = 0;
-        const char reply[] =
+        int client;
+        char request[512];
+        const char events_reply[] =
             "{\"api_version\":\"1\",\"empty\":true}\n";
-        if (client < 0)
+        const char apn_reply[] =
+            "{\"api_version\":\"1\",\"saved\":true,\"credentials_exposed\":false}\n";
+        const char expected_apn[] =
+            "7KTEL/1 apn-save\n"
+            "Test profile\n"
+            "internet.example\n"
+            "pap\n"
+            "user\n"
+            "secret\n"
+            ".\n";
+
+        client = accept(server, NULL, NULL);
+        if (client < 0 || read_request(client, request, sizeof(request)) != 0 ||
+            strcmp(request, "7KTEL/1 events-next\n") != 0 ||
+            send_reply(client, events_reply) != 0)
             _exit(2);
-        while (used + 1u < sizeof(request)) {
-            ssize_t got = recv(client, request + used, 1u, 0);
-            if (got != 1)
-                _exit(3);
-            if (request[used++] == '\n')
-                break;
+        close(client);
+
+        client = accept(server, NULL, NULL);
+        if (client < 0)
+            _exit(3);
+        {
+            size_t used = 0;
+            int complete = 0;
+            while (used + 1u < sizeof(request)) {
+                ssize_t got = recv(client, request + used, 1u, 0);
+                if (got != 1)
+                    break;
+                ++used;
+                if (used >= 3u &&
+                    memcmp(request + used - 3u, ".\n", 2u) == 0) {
+                    complete = 1;
+                    break;
+                }
+            }
+            request[used] = '\0';
+            if (!complete || strcmp(request, expected_apn) != 0 ||
+                send_reply(client, apn_reply) != 0)
+                _exit(4);
         }
-        request[used] = '\0';
-        if (strcmp(request, "7KTEL/1 events-next\n") != 0)
-            _exit(4);
-        if (send(client, reply, sizeof(reply) - 1u, MSG_NOSIGNAL) !=
-            (ssize_t)(sizeof(reply) - 1u))
-            _exit(5);
         close(client);
         close(server);
         _exit(0);
@@ -75,12 +121,20 @@ int main(void)
         profile.auth = KTEL_APN_AUTH_PAP;
         strcpy(profile.username, "user");
         strcpy(profile.password, "secret");
-        strcpy(profile.name, "bad\\nname");
+
+        strcpy(profile.name, "bad\nname");
         assert(ktel_client_apn_save(path, &profile, response,
                                     sizeof(response)) == -EINVAL);
+        strcpy(profile.name, "Test profile");
+
+        assert(ktel_client_apn_save(path, &profile, response,
+                                    sizeof(response)) == 0);
+        assert(strcmp(response,
+                      "{\"api_version\":\"1\",\"saved\":true,\"credentials_exposed\":false}") == 0);
+        assert(strstr(response, "user") == NULL);
+        assert(strstr(response, "secret") == NULL);
         ktel_apn_profile_clear_secrets(&profile);
     }
-
 
     assert(waitpid(child, &status, 0) == child);
     assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);

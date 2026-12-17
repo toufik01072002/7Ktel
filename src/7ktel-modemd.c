@@ -145,12 +145,12 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         int rc = ktel_apn_store_load(apn_profile_path, &profile);
         int n;
         if (rc == -ENOENT) {
-            response = "{\"api_version\":\"1\",\"profile_state\":\"absent\",\"configured\":false,\"hardware_access\":false}\\n";
+            response = "{\"api_version\":\"1\",\"profile_state\":\"absent\",\"configured\":false,\"hardware_access\":false}\n";
         } else if (rc != 0) {
-            response = "{\"api_version\":\"1\",\"profile_state\":\"unavailable\",\"configured\":false,\"hardware_access\":false}\\n";
+            response = "{\"api_version\":\"1\",\"profile_state\":\"unavailable\",\"configured\":false,\"hardware_access\":false}\n";
         } else {
             n = snprintf(apn_status, sizeof(apn_status),
-                "{\"api_version\":\"1\",\"profile_state\":\"ready\",\"configured\":true,\"name\":\"%s\",\"apn\":\"%s\",\"auth\":\"%s\",\"credentials_exposed\":false,\"hardware_access\":false}\\n",
+                "{\"api_version\":\"1\",\"profile_state\":\"ready\",\"configured\":true,\"name\":\"%s\",\"apn\":\"%s\",\"auth\":\"%s\",\"credentials_exposed\":false,\"hardware_access\":false}\n",
                 profile.name, profile.apn, ktel_apn_auth_name(profile.auth));
             ktel_apn_profile_clear_secrets(&profile);
             if (n > 0 && (size_t)n < sizeof(apn_status)) response = apn_status;
