@@ -1,0 +1,97 @@
+# Exact SM-A205W Android 11 RIL: data-control disassembly
+
+## Firmware identity and provenance
+
+The extracted vendor image is from the exact Samsung SM-A205W firmware:
+
+- AP / vendor fingerprint: `samsung/a20cs/a20:11/RP1A.200720.012/A205WVLSCCWD1:user/release-keys`
+- Incremental build: `A205WVLSCCWD1`
+- Vendor board: `exynos7884B`
+- Vendor device: `a20`
+- Firmware version resolved from Samsung FUS: `A205WVLSCCWD1/A205WOYVCCWD1/A205WVLSCCWD1/A205WVLSCCWD1`
+- Extracted library: `vendor/lib64/libsec-ril.so`
+- ELF: AArch64, stripped, 3,848,160 bytes
+- SHA-256: `c8401886d765a3b6e9910f75ef8b31f43ed2e30295155e9f307f75c8a1c16f53`
+
+Evidence was produced by GitHub Actions run [50181258712](https://github.com/toufik01072002/7Ktel/actions/runs/50181258712), artifact `exact-a205w-android11-ril`.
+
+## Confirmed mobile-data-setting request body
+
+The exact target binary exports these functions:
+
+- `DataCallManager::DoSetMobileDataSetting(Request*)` at `0x20c0fc`
+- `IpcModem::SetMobileDataSetting(Message*, bool, bool)` at `0x2c30e4`
+- `IpcModemImplData::SetMobileDataSetting(Message*, bool, bool)` at `0x2d3010`
+- `IpcProtocol41Data::IpcTxSetMobileDataSetting(bool, bool)` at `0x2ed498`
+
+Disassembly of `IpcModemImplData::SetMobileDataSetting` shows it obtains IPC protocol instance **2**, allocates internal RIL transaction type `1311 (0x51f)`, then invokes the protocol implementation. The transaction value is an internal RIL transaction identifier, not the modem command.
+
+The exact `IpcProtocol41Data::IpcTxSetMobileDataSetting` function constructs a 9-byte buffer and calls the selected IO channel's `Write(buffer, 9)`. The bytes written are:
+
+| Offset | Width | Value / meaning |
+|---:|---:|---|
+| 0 | 4 | `09 00 00 00` — buffer length 9, little-endian |
+| 4 | 2 | `0d 1d` — command identifier `0x1d0d`, little-endian |
+| 6 | 1 | `03` — protocol/type byte |
+| 7 | 1 | first boolean argument, normalized to 0 or 1 |
+| 8 | 1 | second boolean argument, normalized to 0 or 1 |
+
+This is the exact 9-byte payload passed to the RIL IO-channel abstraction. The Linux IPC driver may add the outer SIPC5 framing when this payload is written through the corresponding device endpoint; do not wrap it in another SIPC5 header without verifying the selected channel's write path.
+
+**Important:** the disassembly proves the two boolean fields are serialized, but this static pass has not yet established their semantic names or which value combination represents the user's mobile-data toggle on this carrier/region. The handler also contains region checks before dispatching the modem operation. Do not guess the two booleans or transmit this request yet.
+
+## PDP context path
+
+The exact target binary also exports:
+
+- `IpcModemImplData::ActivatePdpContext(...)` at `0x2d28a0`
+- `IpcModem::ActivatePdpContext(...)` at `0x2c2df8`
+- `IpcProtocol41Data::IpcTxSetPdpContext(...)` at `0x2eb424`
+- `IpcProtocol41Data::IpcTxSetPdpContextLegacy(...)` at `0x2eb19c`
+- `IpcProtocol41Data::IpcTxPsAttach(...)` at `0x2eb830`
+- `IpcProtocol41Data::IpcRxGprsPsState(...)` at `0x2ee848`
+- `IpcProtocol41Data::IpcRxGprsCallStatus(...)` at `0x2ede64`
+- `IpcProtocol41Data::IpcRxIpConfiguration(...)` at `0x2ed87c`
+
+`ActivatePdpContext` obtains protocol instance 2 and allocates internal RIL transaction type `1301 (0x515)`. It then dispatches through a protocol virtual method selected by its state/arguments. The internal transaction identifier is not a modem command identifier.
+
+The `IpcTxSetPdpContext` implementation constructs a 248-byte payload whose leading fields include length `0x00f8`, command `0x040d`, and type `0x03`; it fills the remaining profile/APN/authentication fields. This is a separate PDP-profile operation, not the 9-byte mobile-data-setting request. The precise activation/deactivation request/response sequence and selected legacy-vs-current method still need to be resolved before implementing a complete data session.
+
+## IO-channel and modem endpoint findings
+
+The exact RIL contains these channel implementations:
+
+- `DevIoctlIoChannel`
+- `SockMHIIoChannel`
+- `SockPhonetIoChannel`
+- `SockUnixIoChannel`
+- `HalIoChannel`
+- `VmIoChannel`
+
+`IpcModem::CreateIoChannel` selects a channel using an enum-like field at object offset `0x24`. The constructor shown in the current disassembly does not initialize that field; it is inherited/configured elsewhere. Therefore, merely finding the channel classes does not prove which one is selected on this A205W boot.
+
+The exact RIL strings include `/dev/umts_ipc0`. `DevIoctlIoChannel::Read` uses ioctl request `0x6f27` on its opened descriptor. The RIL also contains MHI socket code (including `rmnet_mhi0`) and Phonet socket code. The selected channel, open path, and matching write semantics remain to be traced through the modem factory/configuration path. Do not probe or open these endpoints from Alpine to discover them.
+
+## Android vendor startup evidence
+
+The exact firmware's extracted init files show:
+
+- `init.vendor.rilchip.rc` starts `/vendor/bin/hw/rild` and a second `rild -c 2` instance.
+- `init.baseband.rc` symlinks the radio partition to `/dev/mbin0` and starts `cbd -d -tss310 -bm -mm -P platform/13500000.dwmmc0/by-name/radio`.
+- `init.baseband.rc` configures `rmnet0` through `rmnet7`.
+- `build.prop` identifies the vendor RIL as `/vendor/lib64/libsec-ril.so`.
+
+These are Android vendor startup requirements. 7Ktel must not start Android's `rild` or `cbd` services in Alpine.
+
+## 7Ktel implementation decision
+
+The exact firmware extraction materially advances the protocol reverse engineering, but it does **not** yet validate a complete live data controller:
+
+1. Keep `ktel_data_backend_available()` false and keep enable/disable requests fail-closed.
+2. Do not send the 9-byte `0x1d0d` request until the two boolean meanings, region gate, selected IO channel, and response semantics are proven.
+3. Resolve the PDP activation/deactivation sequence, APN/profile setup, attach state, IP configuration, and completion events.
+4. Preserve exclusive modem ownership in the 7Ktel daemon; never share the endpoint with Android RIL processes.
+5. Treat an IPC write, `rmnet0` carrier flag, or interface existence as insufficient evidence of a connected data session.
+6. Only enable the production backend after static protocol analysis and a controlled, consented A205W hardware test confirm both state transitions.
+
+This report records exact-target static disassembly evidence. It does not claim that 4G data activation has been implemented or tested.
