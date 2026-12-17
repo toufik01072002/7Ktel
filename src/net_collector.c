@@ -30,6 +30,19 @@ static int read_text(const char *path, char *out, size_t capacity)
     return length ? 0 : -ENODATA;
 }
 
+static int read_flags(const char *path, unsigned long *value)
+{
+    char text[64], *end;
+    unsigned long parsed;
+    int rc = read_text(path, text, sizeof(text));
+    if (rc != 0) return rc;
+    errno = 0;
+    parsed = strtoul(text, &end, 0);
+    if (errno || end == text || *end != '\\0') return -EINVAL;
+    *value = parsed;
+    return 0;
+}
+
 static int read_counter(const char *path, uint64_t *value)
 {
     char text[64], *end;
@@ -85,6 +98,8 @@ int ktel_net_collect(const char *root, struct ktel_data_state *state)
     char name[KTEL_DATA_IFNAME_MAX + 1u];
     char path[512], operstate[32];
     uint64_t rx, tx;
+    unsigned long flags;
+    int carrier, have_flags, have_carrier;
     enum ktel_interface_state interface_state;
     int n, rc;
 
@@ -103,7 +118,31 @@ int ktel_net_collect(const char *root, struct ktel_data_state *state)
         if (n < 0 || (size_t)n >= sizeof(path)) return -ENAMETOOLONG;
         rc = read_text(path, operstate, sizeof(operstate));
         if (rc != 0) continue;
-        if (strcmp(operstate, "up") == 0)
+        n = snprintf(path, sizeof(path), "%s/%s/flags", root, name);
+        if (n < 0 || (size_t)n >= sizeof(path)) return -ENAMETOOLONG;
+        have_flags = read_flags(path, &flags) == 0;
+        n = snprintf(path, sizeof(path), "%s/%s/carrier", root, name);
+        if (n < 0 || (size_t)n >= sizeof(path)) return -ENAMETOOLONG;
+        {
+            uint64_t carrier_value = 0;
+            have_carrier = read_counter(path, &carrier_value) == 0 &&
+                           carrier_value <= 1u;
+            carrier = have_carrier ? (int)carrier_value : -1;
+        }
+
+        /*
+         * Some point-to-point drivers report operstate=unknown even while
+         * the interface is administratively up and has a lower-layer link.
+         * Prefer kernel flags/carrier when available; retain operstate as
+         * a compatibility fallback for synthetic/older sysfs trees.
+         */
+        if (have_flags && !(flags & 0x1UL))
+            interface_state = KTEL_IF_DOWN;
+        else if (have_flags && (flags & 0x10000UL))
+            interface_state = KTEL_IF_UP;
+        else if (have_flags && have_carrier)
+            interface_state = carrier ? KTEL_IF_UP : KTEL_IF_DOWN;
+        else if (strcmp(operstate, "up") == 0)
             interface_state = KTEL_IF_UP;
         else if (strcmp(operstate, "down") == 0 ||
                  strcmp(operstate, "dormant") == 0 ||

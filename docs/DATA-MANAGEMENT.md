@@ -2,8 +2,13 @@
 
 The daemon's `data-status` request refreshes a read-only collector backed by
 `/sys/class/net`. It checks only `rmnet0` through `rmnet7`, reads each
-candidate's `operstate`, `statistics/rx_bytes`, and `statistics/tx_bytes`,
-and selects the first candidate whose three values can be read safely.
+candidate's `operstate`, `flags`, `carrier`, `statistics/rx_bytes`,
+and `statistics/tx_bytes`, and selects the first candidate whose counters
+can be read safely. For point-to-point interfaces whose `operstate` is
+`unknown`, the collector uses the kernel `IFF_UP` flag together with
+`IFF_LOWER_UP` or the sysfs carrier value to classify the interface. The UI
+uses the same flags/carrier fallback so it does not display a false unknown
+state for a linked `rmnet` interface.
 
 This is Linux interface telemetry only. It does **not** prove SIM readiness,
 network registration, LTE/NR radio technology, an active modem packet session,

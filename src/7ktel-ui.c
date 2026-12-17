@@ -1,6 +1,7 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include "7ktel/client.h"
@@ -58,6 +59,21 @@ static void network(char *name,char *state,char *carrier,char *rx,char *tx) {
         sysread(p,state,32,"Inconnu");
         snprintf(p,sizeof(p),"/sys/class/net/%s/carrier",name);
         sysread(p,carrier,16,"Inconnu");
+        if(strcmp(state,"unknown")==0 || strcmp(state,"Inconnu")==0) {
+            char flags_text[32], *end=NULL;
+            unsigned long flags=0;
+            snprintf(p,sizeof(p),"/sys/class/net/%s/flags",name);
+            sysread(p,flags_text,sizeof(flags_text),"");
+            if(flags_text[0]) {
+                flags=strtoul(flags_text,&end,0);
+                if(end && end!=flags_text && *end=='\\0') {
+                    if(!(flags&0x1UL)) snprintf(state,32,"DOWN");
+                    else if((flags&0x10000UL) || strcmp(carrier,"1")==0)
+                        snprintf(state,32,"UP / lien actif");
+                    else snprintf(state,32,"UP / sans porteuse");
+                }
+            }
+        }
         snprintf(p,sizeof(p),"/sys/class/net/%s/statistics/rx_bytes",name);
         sysread(p,rx,32,"--");
         snprintf(p,sizeof(p),"/sys/class/net/%s/statistics/tx_bytes",name);

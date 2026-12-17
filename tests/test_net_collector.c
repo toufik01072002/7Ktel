@@ -27,7 +27,9 @@ int main(void)
     assert(root);
     snprintf(path, sizeof(path), "%s/rmnet2", root); make_dir(path);
     snprintf(path, sizeof(path), "%s/rmnet2/statistics", root); make_dir(path);
-    snprintf(path, sizeof(path), "%s/rmnet2/operstate", root); write_file(path, "up\n");
+    snprintf(path, sizeof(path), "%s/rmnet2/operstate", root); write_file(path, "unknown\n");
+    snprintf(path, sizeof(path), "%s/rmnet2/flags", root); write_file(path, "0x10003\n");
+    snprintf(path, sizeof(path), "%s/rmnet2/carrier", root); write_file(path, "1\n");
     snprintf(path, sizeof(path), "%s/rmnet2/statistics/rx_bytes", root); write_file(path, "12345\n");
     snprintf(path, sizeof(path), "%s/rmnet2/statistics/tx_bytes", root); write_file(path, "6789\n");
     { char ip4[KTEL_DATA_IPV4_MAX+1u], ip6[KTEL_DATA_IPV6_MAX+1u];
@@ -39,6 +41,10 @@ int main(void)
     assert(strcmp(state.interface_name, "rmnet2") == 0);
     assert(state.rx_bytes == 12345u && state.tx_bytes == 6789u);
     snprintf(path, sizeof(path), "%s/rmnet2/operstate", root); write_file(path, "mystery\n");
+    assert(ktel_net_collect(root, &state) == 0);
+    assert(state.interface_state == KTEL_IF_UP);
+    snprintf(path, sizeof(path), "%s/rmnet2/flags", root); unlink(path);
+    snprintf(path, sizeof(path), "%s/rmnet2/carrier", root); unlink(path);
     assert(ktel_net_collect(root, &state) == 0);
     assert(state.interface_state == KTEL_IF_UNKNOWN);
     assert(strcmp(state.interface_name, "rmnet2") == 0);
