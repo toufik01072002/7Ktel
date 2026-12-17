@@ -78,6 +78,43 @@ jobs:
             done
           } | tee ril-audit/report.txt
 
+      - name: Compare Exynos7885 Android 11-era RIL reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch bumblebee \
+            https://github.com/Roynas-Android-Playground/vendor_samsung_exynos7885-common.git vendor-exynos7885-common
+          binary="vendor-exynos7885-common/proprietary/vendor/lib64/libsec-ril.so"
+          {
+            echo
+            echo "# Exynos7885 shared vendor RIL comparison"
+            echo "Reference: Roynas-Android-Playground/vendor_samsung_exynos7885-common @ bumblebee"
+            echo "Caution: shared Exynos7885 Android 11+ ROM vendor reference; not verified as extracted from SM-A205W A205WVLSCCWD1."
+            echo "The related A20 device proprietary-files manifest identifies A205FNXXSBCWC3 Android 11 as its device-specific blob source."
+            echo
+            if [ ! -f "$binary" ]; then
+              echo "MISSING: $binary"
+              exit 1
+            fi
+            sha256sum "$binary"
+            file "$binary"
+            readelf -h "$binary" || true
+            echo "## Data-call symbols"
+            readelf -Ws "$binary" 2>/dev/null | c++filt | grep -Ei 'DataCallManager::(DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged)|IpcModem::(SetMobileDataSetting|CreateIoChannel)|ModemProxy::SetLteAttachProfile|IpcProtocol4::IpcTxSetDataCall' || true
+            echo "## Data-call strings"
+            strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetInitialAttachApn|SetAllowData|OnPsAttach|OnPsDetach|IpcModem|SockMHIIoChannel|DevIoctlIoChannel|SIPC|PHONET|rmnet|multipdp|pdp' | sort -u || true
+            echo "## RIL and baseband init"
+            for f in \
+              vendor-exynos7885-common/proprietary/vendor/etc/init/init.vendor.rilchip.rc \
+              vendor-exynos7885-common/proprietary/vendor/etc/init/init.vendor.rilcommon.rc \
+              vendor-exynos7885-common/proprietary/vendor/etc/init/init.baseband.rc; do
+              if [ -f "$f" ]; then
+                echo "### $f"
+                cat "$f"
+              fi
+            done
+          } | tee -a ril-audit/report.txt
+
       - name: Upload analysis report
         uses: actions/upload-artifact@v4
         with:
