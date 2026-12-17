@@ -8,6 +8,7 @@ MODEMD = build/7ktel-modemd
 SIPC5_TEST = build/test-sipc5
 ROUTER_TEST = build/test-router
 DISPATCH_TEST = build/test-dispatch
+SIM_TEST = build/test-sim
 
 .PHONY: all check install clean
 all: $(TARGET) $(MODEMD)
@@ -16,9 +17,9 @@ $(TARGET): src/7ktel.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $< -o $@
 
-$(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c include/7ktel/router.h include/7ktel/dispatch.h
+$(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h
 	mkdir -p build
-	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c -o $@
+	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c -o $@
 
 $(SIPC5_TEST): tests/test_sipc5.c src/sipc5.c include/7ktel/sipc5.h
 	mkdir -p build
@@ -32,11 +33,16 @@ $(DISPATCH_TEST): tests/test_dispatch.c src/dispatch.c src/router.c include/7kte
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_dispatch.c src/dispatch.c src/router.c -o $@
 
-check: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST)
+$(SIM_TEST): tests/test_sim.c src/sim.c include/7ktel/sim.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_sim.c src/sim.c -o $@
+
+check: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(ROUTER_TEST)
 	./$(DISPATCH_TEST)
+	./$(SIM_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all
