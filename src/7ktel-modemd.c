@@ -73,7 +73,7 @@ static void send_error(int fd, const char *error)
         (void)send_all(fd, response, (size_t)n);
 }
 
-static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity, const struct ktel_event_bus *events)
+static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity, struct ktel_event_bus *events)
 {
     const char *response = NULL;
     char route_stats[512];
@@ -149,7 +149,7 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     }
     else if (strcmp(request, "7KTEL/1 events-next") == 0) {
         struct ktel_event event;
-        int rc = ktel_event_next((struct ktel_event_bus *)events, &event);
+        int rc = ktel_event_next(events, &event);
         int n;
         if (rc == -EAGAIN) {
             response = "{\"api_version\":\"1\",\"empty\":true,\"hardware_access\":false}\n";
@@ -224,7 +224,7 @@ static int remaining_ms(const struct timespec *deadline)
     return (int)((ns + 999999LL) / 1000000LL);
 }
 
-static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity, const struct ktel_event_bus *events)
+static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity, struct ktel_event_bus *events)
 {
     char request[REQUEST_MAX + 1];
     size_t used = 0;
