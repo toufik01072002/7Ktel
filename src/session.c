@@ -1,0 +1,50 @@
+#include "7ktel/session.h"
+#include <errno.h>
+#include <stdlib.h>
+struct ktel_session {
+    struct ktel_link *link;
+    struct ktel_sipc5_rx *rx;
+    struct ktel_session_stats stats;
+};
+struct ktel_session *ktel_session_create(struct ktel_link *link, struct ktel_sipc5_rx *rx)
+{
+    struct ktel_session *session;
+    if (!link || !rx) return NULL;
+    session = calloc(1, sizeof(*session));
+    if (!session) return NULL;
+    session->link = link;
+    session->rx = rx;
+    return session;
+}
+void ktel_session_destroy(struct ktel_session *session) { free(session); }
+int ktel_session_start(struct ktel_session *session)
+{
+    if (!session) return -EINVAL;
+    if (ktel_link_get_state(session->link) != KTEL_LINK_DOWN)
+        return ktel_link_start(session->link);
+    ktel_sipc5_rx_reset(session->rx);
+    return ktel_link_start(session->link);
+}
+int ktel_session_stop(struct ktel_session *session)
+{
+    if (!session) return -EINVAL;
+    return ktel_link_stop(session->link);
+}
+int ktel_session_feed(struct ktel_session *session, const uint8_t *data, size_t len)
+{
+    if (!session || (!data && len)) return -EINVAL;
+    if (ktel_link_get_state(session->link) != KTEL_LINK_UP) {
+        session->stats.rejected_feeds++;
+        return -ENETDOWN;
+    }
+    if (len > UINT64_MAX - session->stats.feed_bytes) return -EOVERFLOW;
+    session->stats.feed_calls++;
+    session->stats.feed_bytes += len;
+    return ktel_sipc5_rx_feed(session->rx, data, len);
+}
+int ktel_session_get_stats(const struct ktel_session *session, struct ktel_session_stats *out)
+{
+    if (!session || !out) return -EINVAL;
+    *out = session->stats;
+    return 0;
+}
