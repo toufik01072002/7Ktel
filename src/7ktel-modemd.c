@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/file.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <time.h>
 #include <sys/stat.h>
@@ -27,14 +29,41 @@
 #define VERSION "0.2.0"
 #define API_VERSION "1"
 #define DEFAULT_SOCKET "/run/7ktel/modemd.sock"
+#define DEFAULT_LOCK "/run/7ktel/modemd.lock"
 #define DEFAULT_APN_PROFILE "/etc/7ktel/apn-profile"
 static struct ktel_data_state mobile_data;
 #define REQUEST_MAX 512
 #define REQUEST_TIMEOUT_MS 2000
 
 static volatile sig_atomic_t stopping;
+static int instance_lock_fd = -1;
 
 static void on_signal(int sig) { (void)sig; stopping = 1; }
+
+static int acquire_instance_lock(const char *path)
+{
+    struct stat st;
+    int fd;
+    if (!path || path[0] != '/') {
+        fprintf(stderr, "lock path must be absolute\\n");
+        return -1;
+    }
+    fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd < 0) { perror("open instance lock"); return -1; }
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
+        st.st_uid != geteuid() || (st.st_mode & 0077) != 0) {
+        fprintf(stderr, "refusing unsafe instance lock file: %s\\n", path);
+        close(fd);
+        return -1;
+    }
+    if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+        fprintf(stderr, "another 7ktel-modemd instance holds the lock: %s\\n", path);
+        close(fd);
+        return -1;
+    }
+    instance_lock_fd = fd;
+    return 0;
+}
 
 static int safe_socket_path(const char *path)
 {
@@ -429,7 +458,7 @@ static void handle_client(int fd, const char *apn_profile_path, const struct kte
     reply(fd, request, apn_profile_path, router, dispatcher, sim_service, events);
 }
 
-static int serve(const char *path, const char *apn_profile_path, gid_t client_gid)
+static int serve(const char *path, const char *lock_path, const char *apn_profile_path, gid_t client_gid)
 {
     int server;
     struct sockaddr_un addr;
@@ -441,6 +470,7 @@ static int serve(const char *path, const char *apn_profile_path, gid_t client_gi
     struct ktel_event_bus *events;
 
     if (safe_socket_path(path) != 0) return 2;
+    if (acquire_instance_lock(lock_path) != 0) return 1;
     router = ktel_router_create();
     if (!router) { perror("router initialization"); return 1; }
     ktel_data_state_init(&mobile_data);
@@ -498,6 +528,7 @@ static int serve(const char *path, const char *apn_profile_path, gid_t client_gi
 int main(int argc, char **argv)
 {
     const char *path = DEFAULT_SOCKET;
+    const char *lock_path = DEFAULT_LOCK;
     const char *apn_profile_path = DEFAULT_APN_PROFILE;
     int i, run = 0;
     gid_t client_gid = getegid();
@@ -511,6 +542,7 @@ int main(int argc, char **argv)
     for (i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--serve") == 0) run = 1;
         else if (strcmp(argv[i], "--socket") == 0 && i + 1 < argc) path = argv[++i];
+        else if (strcmp(argv[i], "--lock") == 0 && i + 1 < argc) lock_path = argv[++i];
         else if (strcmp(argv[i], "--apn-profile") == 0 && i + 1 < argc) apn_profile_path = argv[++i];
         else if (strcmp(argv[i], "--client-group") == 0 && i + 1 < argc) {
             struct group *group = getgrnam(argv[++i]);
@@ -528,7 +560,7 @@ int main(int argc, char **argv)
             client_gid = (gid_t)value;
         }
         else {
-            fprintf(stderr, "Usage: %s --check|--version|--serve [--socket ABSOLUTE_PATH] [--client-group NAME|--client-gid GID]\n", argv[0]);
+            fprintf(stderr, "Usage: %s --check|--version|--serve [--socket ABSOLUTE_PATH] [--lock ABSOLUTE_PATH] [--client-group NAME|--client-gid GID]\n", argv[0]);
             return 2;
         }
     }
@@ -540,5 +572,5 @@ int main(int argc, char **argv)
         fprintf(stderr, "APN profile path must be absolute\n");
         return 2;
     }
-    return serve(path, apn_profile_path, client_gid);
+    return serve(path, lock_path, apn_profile_path, client_gid);
 }
