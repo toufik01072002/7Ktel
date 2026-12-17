@@ -9,6 +9,7 @@
 #include <poll.h>
 #include <time.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -69,6 +70,22 @@ static void reply(int fd, const char *request)
         (void)send(fd, response, strlen(response), MSG_NOSIGNAL);
 }
 
+static int authorize_client(int fd)
+{
+#ifdef SO_PEERCRED
+    struct ucred cred;
+    socklen_t length = sizeof(cred);
+    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &length) != 0)
+        return 0;
+    /* Until a dedicated 7ktel group is installed, allow root and the
+       daemon's own effective UID only. */
+    return cred.uid == 0 || cred.uid == geteuid();
+#else
+    (void)fd;
+    return 0;
+#endif
+}
+
 static int remaining_ms(const struct timespec *deadline)
 {
     struct timespec now;
@@ -87,6 +104,10 @@ static void handle_client(int fd)
     int complete = 0;
     struct timespec deadline;
 
+    if (!authorize_client(fd)) {
+        send_error(fd, "access_denied");
+        return;
+    }
     if (clock_gettime(CLOCK_MONOTONIC, &deadline) != 0) {
         send_error(fd, "internal_error");
         return;
