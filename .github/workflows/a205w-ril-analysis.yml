@@ -97,13 +97,20 @@ jobs:
           set -euo pipefail
           git clone --depth 1 --branch bumblebee \
             https://github.com/Roynas-Android-Playground/vendor_samsung_exynos7885-common.git vendor-exynos7885-common
+          git clone --depth 1 --branch bumblebee \
+            https://github.com/Roynas-Android-Playground/device_samsung_exynos7885-common.git device-exynos7885-common
           binary="vendor-exynos7885-common/proprietary/vendor/lib64/libsec-ril.so"
           {
             echo
             echo "# Exynos7885 shared vendor RIL comparison"
             echo "Reference: Roynas-Android-Playground/vendor_samsung_exynos7885-common @ bumblebee"
             echo "Caution: shared Exynos7885 Android 11+ ROM vendor reference; not verified as extracted from SM-A205W A205WVLSCCWD1."
-            echo "The related A20 device proprietary-files manifest identifies A205FNXXSBCWC3 Android 11 as its device-specific blob source."
+            echo "The common vendor blob manifest identifies A305FNXXS6CWA3 Android 11 as its source; the separate A20 device manifest identifies A205FNXXSBCWC3 for device-specific blobs."
+            echo "### Exynos7885 common RIL properties"
+            cat device-exynos7885-common/vendor.prop
+            echo "### Common blob provenance and RIL file list"
+            sed -n '1,4p' device-exynos7885-common/proprietary-files.txt
+            grep -E 'libsec-ril|libsecril-client|rild|cbd|init.vendor.ril' device-exynos7885-common/proprietary-files.txt || true
             echo
             if [ ! -f "$binary" ]; then
               echo "MISSING: $binary"
