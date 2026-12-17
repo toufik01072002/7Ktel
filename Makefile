@@ -20,6 +20,7 @@ SIPC5_RX_TEST = build/test-sipc5-rx
 LINK_TEST = build/test-link
 SESSION_TEST = build/test-session
 RX_PUMP_TEST = build/test-rx-pump
+TX_PUMP_TEST = build/test-tx-pump
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -86,13 +87,18 @@ $(RX_PUMP_TEST): tests/test_rx_pump.c src/rx_pump.c src/session.c src/link.c src
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_rx_pump.c src/rx_pump.c src/session.c src/link.c src/sipc5_rx.c src/sipc5.c src/router.c -o $@
 
-check: all $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST)
+$(TX_PUMP_TEST): tests/test_tx_pump.c src/tx_pump.c include/7ktel/tx_pump.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_tx_pump.c src/tx_pump.c -o $@
+
+check: all $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(SIPC5_RX_TEST)
 	./$(LINK_TEST)
 	./$(SESSION_TEST)
 	./$(RX_PUMP_TEST)
+	./$(TX_PUMP_TEST)
 	./$(ROUTER_TEST)
 	./$(DISPATCH_TEST)
 	./$(SIM_TEST)
