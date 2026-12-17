@@ -23,9 +23,9 @@ while [ ! -S "$TMP" ]; do
   [ "$i" -lt 50 ] || { cat "$LOG"; exit 1; }
   sleep 0.1
 done
-python3 - "$TMP" <<'PY'
-import socket, sys
-path = sys.argv[1]
+python3 - "$TMP" "$APNFILE" <<'PY'
+import os, socket, sys
+path, apnfile = sys.argv[1:3]
 def request(payload):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(2)
@@ -45,6 +45,21 @@ data = request(b"7KTEL/1 apn-status\n")
 assert '"profile_state":"absent"' in data, data
 assert '"configured":false' in data, data
 assert '"hardware_access":false' in data, data
+secret = b"test-only-password"
+payload = (b"7KTEL/1 apn-save\n"
+           b"Test operator\n"
+           b"internet.example\n"
+           b"pap\n"
+           b"test-user\n" + secret + b"\n.\n")
+data = request(payload)
+assert '"saved":true' in data, data
+assert secret.decode() not in data, data
+assert os.stat(apnfile).st_mode & 0o777 == 0o600
+data = request(b"7KTEL/1 apn-status\n")
+assert '"profile_state":"ready"' in data, data
+assert '"apn":"internet.example"' in data, data
+assert '"auth":"pap"' in data, data
+assert "test-user" not in data and secret.decode() not in data, data
 data = request(b"7KTEL/1 status\n")
 assert '"api_version":"1"' in data, data
 assert '"service":"7ktel-modemd"' in data, data

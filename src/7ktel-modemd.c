@@ -24,7 +24,7 @@
 #define API_VERSION "1"
 #define DEFAULT_SOCKET "/run/7ktel/modemd.sock"
 #define DEFAULT_APN_PROFILE "/etc/7ktel/apn-profile"
-#define REQUEST_MAX 128
+#define REQUEST_MAX 512
 #define REQUEST_TIMEOUT_MS 2000
 
 static volatile sig_atomic_t stopping;
@@ -77,6 +77,43 @@ static void send_error(int fd, const char *error)
         (void)send_all(fd, response, (size_t)n);
 }
 
+
+static int copy_request_field(char **cursor, char *out, size_t capacity)
+{
+    char *end = strchr(*cursor, '\n');
+    size_t length;
+    if (!end) return -1;
+    length = (size_t)(end - *cursor);
+    if (length >= capacity) return -1;
+    memcpy(out, *cursor, length);
+    out[length] = '\0';
+    *cursor = end + 1;
+    return 0;
+}
+
+static int parse_apn_save(const char *request, struct ktel_apn_profile *profile)
+{
+    char auth[16];
+    char *cursor;
+    if (!request || !profile ||
+        strncmp(request, "7KTEL/1 apn-save\n", 17) != 0)
+        return -1;
+    cursor = (char *)request + 17;
+    if (copy_request_field(&cursor, profile->name, sizeof(profile->name)) ||
+        copy_request_field(&cursor, profile->apn, sizeof(profile->apn)) ||
+        copy_request_field(&cursor, auth, sizeof(auth)) ||
+        copy_request_field(&cursor, profile->username, sizeof(profile->username)) ||
+        copy_request_field(&cursor, profile->password, sizeof(profile->password)) ||
+        strcmp(cursor, ".") != 0)
+        return -1;
+    if (!strcmp(auth, "none")) profile->auth = KTEL_APN_AUTH_NONE;
+    else if (!strcmp(auth, "pap")) profile->auth = KTEL_APN_AUTH_PAP;
+    else if (!strcmp(auth, "chap")) profile->auth = KTEL_APN_AUTH_CHAP;
+    else if (!strcmp(auth, "pap-chap")) profile->auth = KTEL_APN_AUTH_PAP_CHAP;
+    else return -1;
+    return ktel_apn_profile_validate(profile);
+}
+
 static void reply(int fd, const char *request, const char *apn_profile_path, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, struct ktel_sim_service *sim_service, struct ktel_event_bus *events)
 {
     const char *response = NULL;
@@ -93,6 +130,16 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
                    "\"hardware_access\":false,\"transport\":\"not_initialized\"}\n";
+    else if (strncmp(request, "7KTEL/1 apn-save\\n", 17) == 0) {
+        struct ktel_apn_profile profile = {0};
+        int rc = parse_apn_save(request, &profile);
+        if (rc == 0) rc = ktel_apn_store_save(apn_profile_path, &profile);
+        ktel_apn_profile_clear_secrets(&profile);
+        if (rc == 0)
+            response = "{\\"api_version\\":\\"1\\",\\"saved\\":true,\\"credentials_exposed\\":false,\\"hardware_access\\":false}\\n";
+        else
+            send_error(fd, rc == -EINVAL ? "invalid_apn_profile" : "apn_save_failed");
+    }
     else if (strcmp(request, "7KTEL/1 apn-status") == 0) {
         struct ktel_apn_profile profile = {0};
         int rc = ktel_apn_store_load(apn_profile_path, &profile);
@@ -275,8 +322,8 @@ static int remaining_ms(const struct timespec *deadline)
 static void handle_client(int fd, const char *apn_profile_path, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, struct ktel_sim_service *sim_service, struct ktel_event_bus *events)
 {
     char request[REQUEST_MAX + 1];
-    size_t used = 0;
-    int complete = 0;
+    size_t used = 0, line_start = 0;
+    int complete = 0, multiline = 0;
     struct timespec deadline;
 
     if (!authorize_client(fd)) {
@@ -321,7 +368,26 @@ static void handle_client(int fd, const char *apn_profile_path, const struct kte
                 continue;
             return;
         }
-        if (c == '\n') { complete = 1; break; }
+        if (c == '\n') {
+            if (!multiline) {
+                request[used] = '\0';
+                if (strcmp(request, "7KTEL/1 apn-save") == 0) {
+                    multiline = 1;
+                    request[used++] = '\n';
+                    line_start = used;
+                    continue;
+                }
+                complete = 1;
+                break;
+            }
+            if (used - line_start == 1u && request[line_start] == '.') {
+                complete = 1;
+                break;
+            }
+            request[used++] = '\n';
+            line_start = used;
+            continue;
+        }
         if (c != '\r') request[used++] = c;
     }
     if (!complete) {
