@@ -163,9 +163,9 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
     }
     else if (strcmp(request, "7KTEL/1 data-status") == 0) {
         int n = snprintf(data_status, sizeof(data_status),
-            "{\"api_version\":\"1\",\"registration\":\"%s\",\"technology\":\"%s\",
-            "\"session\":\"%s\",\"interface_state\":\"%s\",\"interface\":\"%s\",
-            "\"rx_bytes\":%llu,\"tx_bytes\":%llu,\"sequence\":%llu,
+            "{\"api_version\":\"1\",\"registration\":\"%s\",\"technology\":\"%s\"
+            "\"session\":\"%s\",\"interface_state\":\"%s\",\"interface\":\"%s\"
+            "\"rx_bytes\":%llu,\"tx_bytes\":%llu,\"sequence\":%llu,"
             "\"radio_source\":\"offline\",\"interface_source\":\"offline\",\"hardware_access\":false}\n",
             ktel_registration_name(mobile_data.registration),
             ktel_radio_technology_name(mobile_data.technology),
