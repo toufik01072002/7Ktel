@@ -72,6 +72,10 @@ $(SIPC5_RX_TEST): tests/test_sipc5_rx.c src/sipc5_rx.c src/sipc5.c src/router.c 
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_sipc5_rx.c src/sipc5_rx.c src/sipc5.c src/router.c -o $@
 
+$(LINK_TEST): tests/test_link.c src/link.c include/7ktel/link.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_link.c src/link.c -o $@
+
 check: all $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
