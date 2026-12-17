@@ -215,7 +215,11 @@ int ktel_sipc5_decoder_feed(struct ktel_sipc5_decoder *d,
 
         ret = ktel_sipc5_parse_header(d->stream, d->stream_len, &h);
         if (ret == -EMSGSIZE) {
-            if (d->stream_len > KT_SIPC5_MAX_FRAME) {
+            size_t header_need = d->stream_len ?
+                ((d->stream[0] & 0x03u) == SIPC5_MULTI_FRAME_CFG ? 5u :
+                 (d->stream[0] & SIPC5_EXT_FIELD_EXIST) ? 6u : 4u) : 1u;
+            if (d->stream_len >= header_need ||
+                d->stream_len > KT_SIPC5_MAX_FRAME) {
                 ktel_sipc5_decoder_reset(d);
                 return -EMSGSIZE;
             }
