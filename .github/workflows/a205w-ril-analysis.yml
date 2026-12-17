@@ -60,7 +60,7 @@ jobs:
               echo "### Dynamic symbol table"
               objdump -T "$binary" 2>/dev/null | grep -Ei 'DataCall|Attach|Detach|Pdp|IpcModem|IoChannel' || true
               echo "### Relevant strings"
-              strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetInitialAttachApn|SetAllowData|OnPsAttach|OnPsDetach|IpcModem|IoChannel|SIPC|PHONET|rmnet|multipdp|pdp' | sort -u || true
+              strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetInitialAttachApn|SetAllowData|OnPsAttach|OnPsDetach|IpcModem|IoChannel|SIPC|PHONET|MHI|umts_ipc|modempath|modem_type|io_channel|secril_config|vendor.sec|rmnet|multipdp|pdp' | sort -u || true
               echo "### Candidate function disassembly (demangled symbol table)"
               readelf -Ws "$binary" 2>/dev/null | awk '$4 == "FUNC" && $7 != "UND" { print $2, $3, $8 }' |
               grep -E 'DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|SetLteAttachProfile|SetLteDataCallType|IpcTxSetDataCall|SetMobileDataSetting|CreateIoChannel|HalIoChannel4Open|SockUnixIoChannel4Open|SockMHIIoChannel4Open|DevIoctlIoChannel4Read' |
@@ -122,7 +122,7 @@ jobs:
             echo "## Data-call symbols"
             readelf -Ws "$binary" 2>/dev/null | c++filt | grep -Ei 'DataCallManager::(DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged)|IpcModem::(SetMobileDataSetting|CreateIoChannel)|ModemProxy::SetLteAttachProfile|IpcProtocol4::IpcTxSetDataCall' || true
             echo "## Data-call strings"
-            strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetInitialAttachApn|SetAllowData|OnPsAttach|OnPsDetach|IpcModem|SockMHIIoChannel|DevIoctlIoChannel|SIPC|PHONET|rmnet|multipdp|pdp' | sort -u || true
+            strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetInitialAttachApn|SetAllowData|OnPsAttach|OnPsDetach|IpcModem|SockMHIIoChannel|SockPhonetIoChannel|DevIoctlIoChannel|SIPC|PHONET|MHI|umts_ipc|modempath|modem_type|io_channel|secril_config|vendor.sec|rmnet|multipdp|pdp' | sort -u || true
             echo "## Targeted data-call disassembly"
             readelf -Ws "$binary" 2>/dev/null | awk '$4 == "FUNC" && $7 != "UND" { print $2, $3, $8 }' |
               grep -E 'DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|SetLteAttachProfile|SetLteDataCallType|SetMobileDataSetting|ActivatePdpContext|GetPdpContextList|CreateIoChannel|IpcTxSetMobileDataSetting|IpcTxSetDataCall|SockMHIIoChannel|SockPhonetIoChannel|DevIoctlIoChannel' |
