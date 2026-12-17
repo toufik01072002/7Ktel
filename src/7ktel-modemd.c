@@ -209,7 +209,7 @@ static int serve(const char *path)
     router = ktel_router_create();
     if (!router) { perror("router initialization"); return 1; }
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (server < 0) { perror("socket"); return 1; }
+    if (server < 0) { perror("socket"); ktel_router_destroy(router); return 1; }
     memset(&addr, 0, sizeof(addr));
     addr.sun_family = AF_UNIX;
     memcpy(addr.sun_path, path, strlen(path) + 1);
