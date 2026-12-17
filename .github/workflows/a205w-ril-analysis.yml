@@ -6,6 +6,9 @@ on:
       - feature/transport-core-v1
     paths:
       - .github/workflows/a205w-ril-analysis.yml
+      - docs/A205W-VENDOR-RIL-AUDIT.md
+      - docs/A205W-ANDROID11-RIL-FINDINGS.md
+      - docs/EXYNOS-DATA-CONTROL.md
   workflow_dispatch:
 
 permissions:
