@@ -226,11 +226,11 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         ktel_data_state_init(&observed);
         net_rc = ktel_net_collect("/sys/class/net", &observed);
         n = snprintf(data_status, sizeof(data_status),
-            "{\\"api_version\\":\\"1\\",\\"preflight\\":\\"%s\\","
-            "\\"apn_configured\\":%s,\\"apn_profile_state\\":\\"%s\\","
-            "\\"backend_available\\":%s,\\"interface_detected\\":%s,"
-            "\\"interface\\":\\"%s\\",\\"interface_state\\":\\"%s\\","
-            "\\"activation_performed\\":false,\\"hardware_access\\":false}\\n",
+            "{\"api_version\":\"1\",\"preflight\":\"%s\","
+            "\"apn_configured\":%s,\"apn_profile_state\":\"%s\","
+            "\"backend_available\":%s,\"interface_detected\":%s,"
+            "\"interface\":\"%s\",\"interface_state\":\"%s\","
+            "\"activation_performed\":false,\"hardware_access\":false}\n",
             apn_rc == 0 && control_rc == 0 && control.backend_available && net_rc == 0
                 ? "ready" : "blocked",
             apn_rc == 0 ? "true" : "false",
