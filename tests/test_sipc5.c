@@ -94,7 +94,7 @@ static void test_padding_and_multiple_frames(void)
 static void test_rejections(void)
 {
     const uint8_t bad[] = { 0x00, 0x01, 0x04, 0x00 };
-    const uint8_t too_large[] = { 0xF8, 0x01, 0x01, 0x01 };
+    const uint8_t too_large[] = { 0xFA, 0x01, 0x01, 0x00, 0x01, 0x00 };
     struct ktel_sipc5_decoder *d = ktel_sipc5_decoder_create();
     struct capture c = {0};
     struct ktel_sipc5_header h;
