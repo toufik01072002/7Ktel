@@ -45,19 +45,19 @@ static int acquire_instance_lock(const char *path)
     struct stat st;
     int fd;
     if (!path || path[0] != '/') {
-        fprintf(stderr, "lock path must be absolute\\n");
+        fprintf(stderr, "lock path must be absolute\n");
         return -1;
     }
     fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (fd < 0) { perror("open instance lock"); return -1; }
     if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
         st.st_uid != geteuid() || (st.st_mode & 0077) != 0) {
-        fprintf(stderr, "refusing unsafe instance lock file: %s\\n", path);
+        fprintf(stderr, "refusing unsafe instance lock file: %s\n", path);
         close(fd);
         return -1;
     }
     if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
-        fprintf(stderr, "another 7ktel-modemd instance holds the lock: %s\\n", path);
+        fprintf(stderr, "another 7ktel-modemd instance holds the lock: %s\n", path);
         close(fd);
         return -1;
     }
