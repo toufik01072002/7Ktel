@@ -231,7 +231,8 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             "\"backend_available\":%s,\"interface_detected\":%s,"
             "\"interface\":\"%s\",\"interface_state\":\"%s\","
             "\"activation_performed\":false,\"hardware_access\":false}\n",
-            apn_rc == 0 && control_rc == 0 && control.backend_available &&\n            net_rc == 0 && observed.interface_state == KTEL_IF_UP
+            apn_rc == 0 && control_rc == 0 && control.backend_available &&
+            net_rc == 0 && observed.interface_state == KTEL_IF_UP
                 ? "ready" : "blocked",
             apn_rc == 0 ? "true" : "false",
             apn_rc == 0 ? "ready" : (apn_rc == -ENOENT ? "absent" : "unavailable"),
