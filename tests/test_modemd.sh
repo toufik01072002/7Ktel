@@ -47,7 +47,7 @@ assert '"router":"ready"' in data, data
 assert '"fmt":{"messages":0,"bytes":0}' in data, data
 assert '"data":{"messages":0,"bytes":0}' in data, data
 assert '"hardware_access":false' in data, data
-data = request(b"7KTEL/1 dispatch-stats\\n")
+data = request(b"7KTEL/1 dispatch-stats\n")
 assert '"dispatcher":"ready"' in data, data
 assert '"fmt":{"registered":false,"delivered":0}' in data, data
 assert '"data":{"registered":false,"delivered":0}' in data, data
