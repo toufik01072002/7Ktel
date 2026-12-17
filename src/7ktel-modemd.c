@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include "7ktel/router.h"
 #include "7ktel/dispatch.h"
+#include "7ktel/sim.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -71,11 +72,12 @@ static void send_error(int fd, const char *error)
         (void)send_all(fd, response, (size_t)n);
 }
 
-static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher)
+static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim)
 {
     const char *response = NULL;
     char route_stats[512];
     char dispatch_stats[768];
+    char sim_status[256];
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
@@ -101,6 +103,18 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
             ktel_router_queued_messages(router, KTEL_ROUTE_MISC), ktel_router_queued_bytes(router, KTEL_ROUTE_MISC));
         if (n > 0 && (size_t)n < sizeof(route_stats))
             response = route_stats;
+        else
+            send_error(fd, "internal_error");
+    }
+    else if (strcmp(request, "7KTEL/1 sim-status") == 0) {
+        int n = snprintf(sim_status, sizeof(sim_status),
+            "{\\"api_version\\":\\"1\\",\\"sim\\":\\"%s\\",",
+            "\\"source\\":\\"offline\\",\\"sequence\\":%llu,",
+            "\\"hardware_access\\":false}\\n",
+            ktel_sim_status_name(sim->status),
+            (unsigned long long)sim->sequence);
+        if (n > 0 && (size_t)n < sizeof(sim_status))
+            response = sim_status;
         else
             send_error(fd, "internal_error");
     }
@@ -160,7 +174,7 @@ static int remaining_ms(const struct timespec *deadline)
     return (int)((ns + 999999LL) / 1000000LL);
 }
 
-static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher)
+static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim)
 {
     char request[REQUEST_MAX + 1];
     size_t used = 0;
@@ -217,7 +231,7 @@ static void handle_client(int fd, const struct ktel_router *router, const struct
         return;
     }
     request[used] = '\0';
-    reply(fd, request, router, dispatcher);
+    reply(fd, request, router, dispatcher, sim);
 }
 
 static int serve(const char *path)
@@ -228,10 +242,12 @@ static int serve(const char *path)
     mode_t old_mask;
     struct ktel_router *router;
     struct ktel_dispatcher *dispatcher;
+    struct ktel_sim_state sim;
 
     if (safe_socket_path(path) != 0) return 2;
     router = ktel_router_create();
     if (!router) { perror("router initialization"); return 1; }
+    ktel_sim_state_init(&sim);
     dispatcher = ktel_dispatcher_create(router);
     if (!dispatcher) { perror("dispatcher initialization"); ktel_router_destroy(router); return 1; }
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -263,7 +279,7 @@ static int serve(const char *path)
             if (stopping) break;
             perror("accept"); break;
         }
-        handle_client(client, router, dispatcher);
+        handle_client(client, router, dispatcher, &sim);
         close(client);
     }
     close(server);
