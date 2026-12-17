@@ -42,6 +42,11 @@ assert '"api_version":"1"' in data, data
 assert '"service":"7ktel-modemd"' in data, data
 assert '"mode":"simulation"' in data, data
 assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 route-stats\n")
+assert '"router":"ready"' in data, data
+assert '"fmt":{"messages":0,"bytes":0}' in data, data
+assert '"data":{"messages":0,"bytes":0}' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 enable-modem\n")
 assert '"error":"unsupported_request"' in data, data
 data = request(b"7KTEL/2 status\n")
