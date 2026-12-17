@@ -148,6 +148,7 @@ check: all $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(TX
 	./$(NET_COLLECTOR_TEST)
 	./$(DATA_CONTROLLER_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
+	sh tests/test_ril_ownership_audit.sh tools/7ktel-ril-ownership-audit.sh
 
 install: all
 	install -Dm755 $(TARGET) $(DESTDIR)$(BINDIR)/7ktel
@@ -157,6 +158,7 @@ install: all
 	install -Dm755 openrc/7ktel-modemd $(DESTDIR)/etc/init.d/7ktel-modemd
 	install -Dm644 $(CLIENT_LIB) $(DESTDIR)$(LIBDIR)/lib7ktel-client.a
 	install -Dm644 include/7ktel/client.h $(DESTDIR)$(INCLUDEDIR)/7ktel/client.h
+	install -Dm755 tools/7ktel-ril-ownership-audit.sh $(DESTDIR)$(PREFIX)/share/7ktel/7ktel-ril-ownership-audit.sh
 
 clean:
 	rm -rf build
