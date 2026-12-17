@@ -28,3 +28,58 @@ IPv4 and IPv6 addresses through the operating system interface-address table
 Addresses are interface metadata only; they do not prove DNS or Internet
 reachability, LTE registration, or an active modem packet session. Collection
 is read-only and limited to the selected `rmnet0`–`rmnet7` interface.
+
+
+## First installation test on Alpine (Galaxy A20)
+
+The CI artifact `7ktel-alpine-aarch64` is built on an AArch64 Alpine 3.24
+runner. Download the artifact from the matching successful **Alpine build**
+workflow run. Verify its SHA256 checksum before extracting it.
+
+Install runtime dependencies first:
+
+```sh
+apk add --no-cache sdl2 sdl2_ttf font-dejavu
+```
+
+Extract the archive as root from its top-level filesystem layout:
+
+```sh
+tar -xzf 7ktel-alpine-aarch64.tar.gz -C /
+```
+
+Create the dedicated group and add the interactive login to it (replace
+`LOGIN` with the existing Alpine account):
+
+```sh
+addgroup -S 7ktel
+adduser LOGIN 7ktel
+```
+
+Log out and back in so the supplementary group takes effect. Then enable and
+start the daemon:
+
+```sh
+rc-update add 7ktel-modemd default
+rc-service 7ktel-modemd start
+7ktelctl status
+```
+
+For a first safe check, verify the daemon version and read-only data status:
+
+```sh
+7ktelctl version
+7ktelctl data-status
+7ktelctl apn-status
+```
+
+Start the graphical UI only after the display stack is available:
+
+```sh
+7ktel-ui
+```
+
+The first test validates installation, daemon startup, local API, and UI
+launch. It does not enable LTE or send modem commands. SIM registration,
+radio technology, and packet session remain unknown until the verified
+Exynos transport backend is implemented.

@@ -14,7 +14,7 @@ jobs:
     container: alpine:3.24
     steps:
       - name: Install toolchain
-        run: apk add --no-cache build-base git python3 pkgconf sdl2-dev sdl2_ttf-dev
+        run: apk add --no-cache build-base git python3 pkgconf file sdl2-dev sdl2_ttf-dev
       - name: Checkout
         uses: actions/checkout@v4
       - name: Compile
