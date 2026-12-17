@@ -41,6 +41,39 @@ int main(void)
     assert(ktel_sim_service_set_status(&service, KTEL_SIM_UNKNOWN) == 0);
     assert(ktel_sim_service_set_imsi(&service, "12345678901234") == -EACCES);
 
+    {
+        struct ktel_sim_snapshot snapshot = {
+            KTEL_SIM_READY,
+            "1234567890123456789",
+            "12345678901234",
+            KTEL_SIM_AUTH_AUTHENTICATED
+        };
+        assert(ktel_sim_service_apply_backend_snapshot(&service,
+                                                       &snapshot) == 0);
+        assert(strcmp(ktel_sim_service_source(&service), "backend") == 0);
+        assert(ktel_sim_service_state(&service)->status == KTEL_SIM_READY);
+        assert(ktel_sim_identity_has_iccid(
+            ktel_sim_service_identity(&service)));
+        assert(ktel_sim_identity_has_imsi(
+            ktel_sim_service_identity(&service)));
+
+        snapshot.status = KTEL_SIM_ABSENT;
+        snapshot.iccid = NULL;
+        snapshot.imsi = NULL;
+        snapshot.authentication = KTEL_SIM_AUTH_UNKNOWN;
+        assert(ktel_sim_service_apply_backend_snapshot(&service,
+                                                       &snapshot) == 0);
+        assert(strcmp(ktel_sim_service_source(&service), "backend") == 0);
+        assert(!ktel_sim_identity_has_iccid(
+            ktel_sim_service_identity(&service)));
+
+        snapshot.status = KTEL_SIM_NOT_READY;
+        snapshot.iccid = "1234567890123456789";
+        assert(ktel_sim_service_apply_backend_snapshot(&service,
+                                                       &snapshot) == -EINVAL);
+        assert(ktel_sim_service_state(&service)->status == KTEL_SIM_ABSENT);
+    }
+
     ktel_event_bus_destroy(events);
     puts("SIM service tests passed");
     return 0;
