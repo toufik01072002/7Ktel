@@ -93,6 +93,19 @@ The exact RIL contains these channel implementations:
 
 The exact RIL strings include `/dev/umts_ipc0`. `DevIoctlIoChannel::Read` uses ioctl request `0x6f27` on its opened descriptor. The RIL also contains MHI socket code (including `rmnet_mhi0`) and Phonet socket code. The selected channel, open path, and matching write semantics remain to be traced through the modem factory/configuration path. Do not probe or open these endpoints from Alpine to discover them.
 
+## Exact IO-channel selection dependency
+
+The channel selector is now traced one level further:
+
+- `IpcModem::CreateIoChannel` switches on the modem object's 32-bit field at offset `0x24`.
+- `Modem::Init(ModemProxy*, ModemConfig*)` copies `ModemConfig` field offset `0x0c` into that modem field.
+- The corresponding `ModemConfig::Init` argument is typed `ModemIntfType`.
+- `ModemFactory::LoadModemConfiguration` loads modem configuration records from the Samsung configuration XML path assembled as `/mnt/vendor/cpefs/%s/%s/cp.xml`.
+
+Therefore the active IO-channel class is selected by the A205W's CPEFS modem configuration, not by the mere presence of `/dev/umts_ipc0` or a channel class in the RIL binary. The exact AP firmware artifact does not contain the mounted CPEFS partition image, so the selected `ModemIntfType` value remains unresolved. The Android init script confirms that the CPEFS partition is mounted at `/mnt/vendor/cpefs`.
+
+This narrows the remaining static-analysis target to the exact device CPEFS `cp.xml` configuration. Do not substitute an A205FN/A305FN config or guess the enum value.
+
 ## Android vendor startup evidence
 
 The exact firmware's extracted init files show:
