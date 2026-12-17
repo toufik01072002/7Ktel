@@ -118,6 +118,28 @@ static void data_status(char *registration,size_t reg_cap,char *technology,size_
  json_field(response,"ipv4",ipv4,ipv4_cap,"--");
  json_field(response,"ipv6",ipv6,ipv6_cap,"--");
 }
+
+static int data_control_status(char *state,size_t state_cap) {
+    char response[KTEL_CLIENT_RESPONSE_MAX], available[8];
+    if (ktel_client_request(NULL,"data-control-status",response,sizeof(response)) != 0) {
+        snprintf(state,state_cap,"unavailable");
+        return 0;
+    }
+    json_field(response,"state",state,state_cap,"unavailable");
+    json_field(response,"backend_available",available,sizeof(available),"false");
+    return strcmp(available,"true") == 0;
+}
+
+static int data_control_set(int enabled) {
+    char response[KTEL_CLIENT_RESPONSE_MAX];
+    const char *command = enabled ? "data-enable" : "data-disable";
+    const char *expected = enabled ? "\\"state\\":\\"enabled\\"" :
+                                     "\\"state\\":\\"disabled\\"";
+    if (ktel_client_request(NULL,command,response,sizeof(response)) != 0)
+        return -1;
+    return strstr(response,"\\"accepted\\":true") &&
+           strstr(response,expected) ? 0 : -1;
+}
 static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
                  const char *head,const char *value,const char *detail) {
     SDL_Color a={245,248,255,255}, b={160,176,198,255};
@@ -137,6 +159,8 @@ int main(int argc,char **argv) {
     char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
     char ipv4[KTEL_DATA_IPV4_MAX+1u]="--",ipv6[KTEL_DATA_IPV6_MAX+1u]="--";
+    char data_control[24]="unavailable",data_control_message[96]="";
+    int data_backend_available=0;
     SDL_Color white={245,248,255,255},muted={160,176,198,255};
     if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.1.0"); return 0; }
     if(argc!=1) { fprintf(stderr,"Usage: %s [--version]\n",argv[0]); return 2; }
@@ -174,6 +198,18 @@ int main(int argc,char **argv) {
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT && current!=APN_EDIT) current=(enum page)((current+1)%4);
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) current=(enum page)((current+3)%4);
             if(current==DATA && y>=1080 && y<1160) {
+                if (!data_backend_available) {
+                    snprintf(data_control_message,sizeof(data_control_message),
+                             "Controle materiel indisponible");
+                } else if (data_control_set(strcmp(data_control,"enabled") != 0) == 0) {
+                    data_control_message[0]='\0';
+                    refresh=0;
+                } else {
+                    snprintf(data_control_message,sizeof(data_control_message),
+                             "Echec de commande - etat non confirme");
+                    refresh=0;
+                }
+            } else if(current==DATA && y>=1180 && y<1260) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
             } else if(current==APN_EDIT && y>=190 && y<710) {
                 edit_field=(y-190)/130; if(edit_field>3) edit_field=3;
@@ -212,6 +248,7 @@ int main(int argc,char **argv) {
             network(ifname,state,carrier,rx,tx);
             apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
             data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
+            data_backend_available=data_control_status(data_control,sizeof(data_control));
             refresh=SDL_GetTicks();
         }
         rect(ren,0,0,w,h,12,19,30);
@@ -242,8 +279,22 @@ int main(int argc,char **argv) {
             label(ren,font,carrier,205,920,w-227,white);
             label(ren,font,"IPv4:",22,960,100,muted); label(ren,font,ipv4,130,960,w-152,white);
             label(ren,font,"IPv6:",22,1000,100,muted); label(ren,font,ipv6,130,1000,w-152,white);
-            rect(ren,22,1080,w-44,78,35,82,115);
-            label(ren,font,"MODIFIER LE PROFIL APN",42,1104,w-84,white);
+            rect(ren,22,1080,w-44,78,
+                 data_backend_available?35:48,
+                 data_backend_available?105:48,
+                 data_backend_available?75:67);
+            label(ren,font,
+                  strcmp(data_control,"enabled")==0?"DESACTIVER LES DONNEES":
+                  (data_backend_available?"ACTIVER LES DONNEES":"DONNEES INDISPONIBLES"),
+                  42,1100,w-84,white);
+            label(ren,font,
+                  strcmp(data_control,"enabled")==0?"Etat confirme: active":
+                  (strcmp(data_control,"disabled")==0?"Etat confirme: desactive":"Backend materiel non disponible"),
+                  42,1130,w-84,muted);
+            if(data_control_message[0])
+                label(ren,font,data_control_message,24,1164,w-48,white);
+            rect(ren,22,1200,w-44,78,35,82,115);
+            label(ren,font,"MODIFIER LE PROFIL APN",42,1224,w-84,white);
         } else if(current==APN_EDIT) {
             label(ren,font,"Configuration du profil APN",22,130,w-44,white);
             card(ren,font,22,190,w-44,112,"NOM DU PROFIL",edit_name[0]?edit_name:"Saisir le nom","Toucher pour saisir");
