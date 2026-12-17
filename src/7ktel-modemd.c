@@ -222,24 +222,32 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         int apn_rc = ktel_apn_store_load(apn_profile_path, &profile);
         int control_rc = ktel_data_controller_status(&control);
         int net_rc;
+        int address_configured;
         int n;
         ktel_data_state_init(&observed);
         net_rc = ktel_net_collect("/sys/class/net", &observed);
+        address_configured = net_rc == 0 &&
+            (observed.ipv4[0] != '\\0' || observed.ipv6[0] != '\\0');
         n = snprintf(data_status, sizeof(data_status),
-            "{\"api_version\":\"1\",\"preflight\":\"%s\","
-            "\"apn_configured\":%s,\"apn_profile_state\":\"%s\","
-            "\"backend_available\":%s,\"interface_detected\":%s,"
-            "\"interface\":\"%s\",\"interface_state\":\"%s\","
-            "\"activation_performed\":false,\"hardware_access\":false}\n",
+            "{\\"api_version\\":\\"1\\",\\"preflight\\":\\"%s\\","
+            "\\"apn_configured\\":%s,\\"apn_profile_state\\":\\"%s\\","
+            "\\"backend_available\\":%s,\\"interface_detected\\":%s,"
+            "\\"interface\\":\\"%s\\",\\"interface_state\\":\\"%s\\","
+            "\\"address_configured\\":%s,\\"ipv4_configured\\":%s,\\"ipv6_configured\\":%s,"
+            "\\"activation_performed\\":false,\\"hardware_access\\":false}\\n",
             apn_rc == 0 && control_rc == 0 && control.backend_available &&
-            net_rc == 0 && observed.interface_state == KTEL_IF_UP
+            net_rc == 0 && observed.interface_state == KTEL_IF_UP &&
+            address_configured
                 ? "ready" : "blocked",
             apn_rc == 0 ? "true" : "false",
             apn_rc == 0 ? "ready" : (apn_rc == -ENOENT ? "absent" : "unavailable"),
             control_rc == 0 && control.backend_available ? "true" : "false",
             net_rc == 0 ? "true" : "false",
             net_rc == 0 ? observed.interface_name : "",
-            net_rc == 0 ? ktel_interface_state_name(observed.interface_state) : "unknown");
+            net_rc == 0 ? ktel_interface_state_name(observed.interface_state) : "unknown",
+            address_configured ? "true" : "false",
+            net_rc == 0 && observed.ipv4[0] ? "true" : "false",
+            net_rc == 0 && observed.ipv6[0] ? "true" : "false");
         ktel_apn_profile_clear_secrets(&profile);
         if (n > 0 && (size_t)n < sizeof(data_status))
             response = data_status;
