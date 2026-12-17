@@ -1,6 +1,9 @@
 CC ?= cc
+AR ?= ar
 PREFIX ?= /usr
 BINDIR ?= $(PREFIX)/bin
+LIBDIR ?= $(PREFIX)/lib
+INCLUDEDIR ?= $(PREFIX)/include
 CFLAGS ?= -O2
 CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -D_DEFAULT_SOURCE -Iinclude
 TARGET = build/7ktel
@@ -10,9 +13,11 @@ ROUTER_TEST = build/test-router
 DISPATCH_TEST = build/test-dispatch
 SIM_TEST = build/test-sim
 EVENT_TEST = build/test-event
+CLIENT_TEST = build/test-client
+CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
-all: $(TARGET) $(MODEMD)
+all: $(TARGET) $(MODEMD) $(CLIENT_LIB)
 
 $(TARGET): src/7ktel.c
 	mkdir -p build
@@ -21,6 +26,15 @@ $(TARGET): src/7ktel.c
 $(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/event.c include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h
 	mkdir -p build
 	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/event.c -o $@
+
+$(CLIENT_LIB): src/client.c include/7ktel/client.h
+	mkdir -p build
+	$(CC) $(CFLAGS) -c src/client.c -o build/client.o
+	$(AR) rcs $@ build/client.o
+
+$(CLIENT_TEST): tests/test_client.c src/client.c include/7ktel/client.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_client.c src/client.c -o $@
 
 $(SIPC5_TEST): tests/test_sipc5.c src/sipc5.c include/7ktel/sipc5.h
 	mkdir -p build
@@ -42,18 +56,21 @@ $(EVENT_TEST): tests/test_event.c src/event.c include/7ktel/event.h include/7kte
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_event.c src/event.c -o $@
 
-check: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(EVENT_TEST)
+check: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(EVENT_TEST) $(CLIENT_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(ROUTER_TEST)
 	./$(DISPATCH_TEST)
 	./$(SIM_TEST)
 	./$(EVENT_TEST)
+	./$(CLIENT_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all
 	install -Dm755 $(TARGET) $(DESTDIR)$(BINDIR)/7ktel
 	install -Dm755 $(MODEMD) $(DESTDIR)$(BINDIR)/7ktel-modemd
+	install -Dm644 $(CLIENT_LIB) $(DESTDIR)$(LIBDIR)/lib7ktel-client.a
+	install -Dm644 include/7ktel/client.h $(DESTDIR)$(INCLUDEDIR)/7ktel/client.h
 
 clean:
 	rm -rf build
