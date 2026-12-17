@@ -6,9 +6,9 @@ The mobile-data switch belongs to 7Ktel. It must not call Telephony-UI,
 connect to `/run/telephony.sock`, or depend on the legacy
 `a20-telephony-daemon` command protocol.
 
-The UI is a client of `7ktel-modemd`. Only the modem daemon may own modem IPC
-file descriptors. The network interface is managed only after a modem packet
-session has been confirmed.
+The SDL touchscreen UI is a client of `7ktel-modemd`. Only the daemon may
+own modem IPC file descriptors. Network configuration is allowed only after
+a modem-confirmed packet session.
 
 ## Verified target-kernel evidence
 
@@ -27,9 +27,8 @@ Inspected against the Eureka-Kernel `R24U` source tree:
   Writes are framed by the kernel's SIPC5 link-header builder and submitted
   to the connected link device. Reads dequeue received IPC payloads.
 
-These findings establish the kernel-side topology and explain why opening
-and closing IPC nodes is not a harmless probe. They do not establish the
-complete userspace PDP activation command or prove the modem's runtime state.
+These findings establish the kernel-side topology. They do not establish
+the complete userspace PDP activation command or prove modem runtime state.
 
 ## Legacy implementation is not a dependency
 
@@ -43,43 +42,58 @@ not copy or transmit those candidate commands until independently verified.
 `/run/telephony_state.json`, invoke `telephony-ui`, or invoke
 `a20-telephony-daemon`.
 
-## Required 7Ktel architecture
+## Implemented independent control boundary
 
-1. The touchscreen UI sends typed `data-enable`, `data-disable`, and
-   `data-status` requests to `7ktel-modemd`.
-2. `7ktel-modemd` owns the modem IPC endpoints exclusively and serializes
-   all control transactions with receive processing.
-3. A dedicated data-session controller validates the APN profile and requests
-   packet-session activation/deactivation through a verified modem protocol.
-4. The controller waits for the modem's matching response/event. A successful
-   socket write is not success.
-5. Only after the modem confirms the session does 7Ktel configure and verify
-   the assigned rmnet interface, addresses, route and DNS according to the
-   selected routing policy.
-6. Deactivation is confirmed by a modem response/event and a verified network
-   state transition. Administrative interface DOWN alone is not a successful
-   packet-session deactivation.
+- The daemon accepts typed `data-enable`, `data-disable`, and
+  `data-control-status` requests.
+- The UI obtains control state through the daemon API and does not connect
+  to the legacy telephony socket.
+- The backend currently reports unavailable and returns `-ENOTSUP`.
+- Tests verify that enable and disable fail closed; no success is fabricated.
+- The read-only `7ktel ownership` command inspects `/proc/<pid>/fd`
+  symlinks and IPC node metadata. It never opens either modem endpoint.
+- The daemon's instance lock prevents a second cooperating daemon instance;
+  it does not prevent unrelated privileged processes from opening device nodes.
 
-## Exclusive ownership gate
+## Required live-session architecture
 
-At the time this research was performed, the target's
-`a20-telephony-daemon` process held `/dev/umts_ipc0` and
-`/dev/umts_rfs0`. 7Ktel must not open either endpoint while that process
-owns them. Do not stop or kill that process automatically. Before a future
-live-backend test, capture a fresh read-only descriptor audit and arrange an
-explicit, user-approved ownership handover.
+1. Validate the stored APN profile before activation.
+2. The daemon exclusively owns the modem IPC endpoints and serializes
+   transactions with receive processing.
+3. A dedicated data-session controller sends a request using a verified
+   A205W modem protocol.
+4. It waits for the matching modem response/event. A successful write alone
+   is not success.
+5. Only after modem confirmation does 7Ktel configure and verify the assigned
+   rmnet interface, addresses, route and DNS.
+6. Deactivation requires modem confirmation and a verified network state
+   transition. Administrative interface DOWN alone is insufficient.
 
-Never probe the IPC endpoints by opening them. Never issue modem power,
-reset, boot, firmware, crash, or dump operations.
+## Ownership gate
+
+Run `7ktel ownership` on the current Alpine boot before any future live
+transport work. A SAFE result is only a point-in-time observation. Missing
+device nodes, visible holders, or inaccessible `/proc/<pid>/fd` directories
+must keep the verdict BLOCKED.
+
+An earlier Android-session audit observed `a20-telephony-daemon` holding
+modem endpoints. That historical observation is not evidence of current
+Alpine ownership. Do not stop or kill any process automatically.
+
+Never probe IPC endpoints by opening them. Never issue modem power, reset,
+boot, firmware, crash, or dump operations. A userspace lock file cannot
+prevent unrelated privileged processes from opening a character device.
 
 ## Current implementation status
 
-- Kernel device-tree topology: source-inspected.
-- Kernel misc open/read/write lifecycle: source-inspected.
-- Independent 7Ktel API and UI: not implemented yet.
-- Verified PDP activation/deactivation protocol: not established.
+- Kernel device-tree topology and misc I/O lifecycle: source-inspected.
+- Independent daemon API and touchscreen control UI: implemented.
+- Read-only IPC ownership audit: implemented and smoke-tested.
+- Duplicate daemon instance lock and unsafe-lock-path tests: implemented.
+- Verified A205W PDP activation/deactivation protocol: not established.
 - Live modem backend: disabled.
-- Real packet-session activation/deactivation: not available yet.
+- Real packet-session activation/deactivation and route/DNS management:
+  not available yet.
 
-The implementation must fail closed and report backend unavailability until
-the protocol and ownership requirements above are satisfied.
+The backend must remain unavailable until protocol compatibility, exclusive
+ownership, and a controlled hardware test plan are established.
