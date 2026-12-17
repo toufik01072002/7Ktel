@@ -24,6 +24,7 @@ RX_PUMP_TEST = build/test-rx-pump
 TX_PUMP_TEST = build/test-tx-pump
 TRANSPORT_TEST = build/test-transport
 APN_TEST = build/test-apn
+APN_STORE_TEST = build/test-apn-store
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -102,11 +103,15 @@ $(APN_TEST): tests/test_apn.c src/apn.c include/7ktel/apn.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_apn.c src/apn.c -o $@
 
+$(APN_STORE_TEST): tests/test_apn_store.c src/apn_store.c src/apn.c include/7ktel/apn_store.h include/7ktel/apn.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_apn_store.c src/apn_store.c src/apn.c -o $@
+
 $(TRANSPORT_TEST): tests/test_transport.c src/transport.c src/transport_sim.c include/7ktel/transport.h include/7ktel/transport_sim.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_transport.c src/transport.c src/transport_sim.c -o $@
 
-check: all $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST)
+check: all $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(SIPC5_RX_TEST)
@@ -122,6 +127,7 @@ check: all $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_
 	./$(CLIENT_TEST)
 	./$(TRANSPORT_TEST)
 	./$(APN_TEST)
+	./$(APN_STORE_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all
