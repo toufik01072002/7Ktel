@@ -97,6 +97,8 @@ static void test_backend_failures(void)
     assert(ktel_transport_start(transport) == KTEL_TRANSPORT_IO_ERROR);
     assert(ktel_transport_get_state(transport) == KTEL_TRANSPORT_STATE_FAILED);
     assert(ktel_transport_start(transport) == KTEL_TRANSPORT_NOT_READY);
+    ktel_transport_stop(transport);
+    assert(ktel_transport_get_state(transport) == KTEL_TRANSPORT_STATE_FAILED);
     ktel_transport_destroy(transport);
 
     assert(ktel_transport_sim_create(2, &sim, &backend) == KTEL_TRANSPORT_OK);
