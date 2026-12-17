@@ -1,0 +1,83 @@
+#include <errno.h>
+#include <stddef.h>
+#include "7ktel/sim_service.h"
+#include "7ktel/event.h"
+
+int ktel_sim_service_init(struct ktel_sim_service *service,
+                          struct ktel_event_bus *events)
+{
+    if (!service || !events)
+        return -EINVAL;
+    ktel_sim_state_init(&service->state);
+    ktel_sim_identity_init(&service->identity);
+    service->events = events;
+    return 0;
+}
+
+int ktel_sim_service_set_status(struct ktel_sim_service *service,
+                                enum ktel_sim_status status)
+{
+    int rc;
+    if (!service || !service->events)
+        return -EINVAL;
+    rc = ktel_sim_state_set_evented(&service->state, status,
+                                    service->events);
+    if (rc != 0)
+        return rc;
+    if (status != KTEL_SIM_READY)
+        return ktel_sim_identity_clear_evented(&service->identity,
+                                               service->events);
+    return 0;
+}
+
+static int require_ready(const struct ktel_sim_service *service)
+{
+    if (!service || !service->events)
+        return -EINVAL;
+    if (service->state.status != KTEL_SIM_READY)
+        return -EACCES;
+    return 0;
+}
+
+int ktel_sim_service_set_iccid(struct ktel_sim_service *service,
+                               const char *iccid)
+{
+    int rc = require_ready(service);
+    if (rc != 0)
+        return rc;
+    return ktel_sim_identity_set_iccid_evented(&service->identity, iccid,
+                                               service->events);
+}
+
+int ktel_sim_service_set_imsi(struct ktel_sim_service *service,
+                              const char *imsi)
+{
+    int rc = require_ready(service);
+    if (rc != 0)
+        return rc;
+    return ktel_sim_identity_set_imsi_evented(&service->identity, imsi,
+                                              service->events);
+}
+
+int ktel_sim_service_set_authentication(
+    struct ktel_sim_service *service,
+    enum ktel_sim_authentication authentication)
+{
+    int rc = require_ready(service);
+    if (rc != 0)
+        return rc;
+    return ktel_sim_identity_set_authentication_evented(
+        &service->identity, authentication, service->events);
+}
+
+const struct ktel_sim_state *ktel_sim_service_state(
+    const struct ktel_sim_service *service)
+{
+    return service ? &service->state : NULL;
+}
+
+const struct ktel_sim_identity *ktel_sim_service_identity(
+    const struct ktel_sim_service *service)
+{
+    return service ? &service->identity : NULL;
+}
