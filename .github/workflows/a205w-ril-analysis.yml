@@ -123,8 +123,8 @@ jobs:
               while read -r address size mangled; do
                 demangled="$(echo "$mangled" | c++filt)"
                 start=$((16#$address))
-                end=$((start + 16#$size))
-                printf '\\n#### %s (0x%x, %u bytes)\\n' "$demangled" "$start" "$((16#$size))"
+                end=$((start + size))
+                printf '\\n#### %s (0x%x, %u bytes)\\n' "$demangled" "$start" "$size"
                 aarch64-linux-gnu-objdump -d --start-address="$start" --stop-address="$end" "$binary" || true
               done
             echo "## RIL and baseband init"
