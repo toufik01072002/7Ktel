@@ -47,6 +47,11 @@ assert '"router":"ready"' in data, data
 assert '"fmt":{"messages":0,"bytes":0}' in data, data
 assert '"data":{"messages":0,"bytes":0}' in data, data
 assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 sim-status\n")
+assert '"sim":"unknown"' in data, data
+assert '"source":"offline"' in data, data
+assert '"sequence":0' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 dispatch-stats\n")
 assert '"dispatcher":"ready"' in data, data
 assert '"fmt":{"registered":false,"delivered":0}' in data, data
