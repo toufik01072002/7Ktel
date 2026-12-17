@@ -10,7 +10,7 @@ int main(void)
     struct ktel_sipc5_rx *rx;
     struct ktel_sipc5_rx_stats stats;
     struct ktel_route_message msg = {0};
-    const uint8_t frame[] = {0xF8, 235, 3, 0, 0x11, 0x22, 0x33};
+    const uint8_t frame[] = {0xF8, 235, 7, 0, 0x11, 0x22, 0x33};
 
     assert(router != NULL);
     rx = ktel_sipc5_rx_create(router);
