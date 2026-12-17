@@ -1,0 +1,77 @@
+name: A205W vendor RIL analysis
+
+on:
+  push:
+    branches:
+      - feature/transport-core-v1
+    paths:
+      - .github/workflows/a205w-ril-analysis.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout 7Ktel
+        uses: actions/checkout@v4
+
+      - name: Fetch public A205W vendor reference
+        run: |
+          git clone --depth 1 --branch a20cs-user-9-PPR1.180610.011-A205WVLU3ASK2-release-keys \
+            https://github.com/AndroidBlobs/vendor_samsung_a20.git vendor-a205w
+
+      - name: Inspect Samsung RIL binaries and modem configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ril-audit
+          {
+            echo "# A205W vendor RIL static analysis"
+            echo
+            echo "Reference firmware: Android 9 / A205WVLU3ASK2 (historical reference; not the installed Android 11 build)."
+            echo
+            for abi in lib lib64; do
+              binary="vendor-a205w/proprietary/vendor/$abi/libsec-ril.so"
+              echo "## $binary"
+              if [ ! -f "$binary" ]; then
+                echo "MISSING"
+                continue
+              fi
+              file "$binary"
+              readelf -h "$binary" || true
+              echo "### Dynamic symbols relevant to packet data"
+              readelf -Ws "$binary" 2>/dev/null | grep -Ei 'DoSetupDataCall|DoDeactivateDataCall|DoGetDataCalls|DoSetInitialAttachApn|DoSetAllowData|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|RouteSetupDataCall|RouteDeactivateDataCall' || true
+              echo "### Dynamic symbol table"
+              objdump -T "$binary" 2>/dev/null | grep -Ei 'DataCall|Attach|Detach|Pdp|IpcModem|IoChannel' || true
+              echo "### Relevant strings"
+              strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetInitialAttachApn|SetAllowData|OnPsAttach|OnPsDetach|IpcModem|IoChannel|SIPC|PHONET|rmnet|multipdp|pdp' | sort -u || true
+              echo "### Candidate function disassembly"
+              for symbol in DoSetupDataCall DoDeactivateDataCall DoSetAllowData DoAttach DoDetach; do
+                if readelf -Ws "$binary" 2>/dev/null | grep -q "[[:space:]]$symbol$"; then
+                  objdump -d --disassemble="$symbol" "$binary" || true
+                fi
+              done
+              echo
+            done
+            echo "## RIL and baseband init configuration"
+            for f in \
+              vendor-a205w/proprietary/vendor/etc/init/init.vendor.rilchip.rc \
+              vendor-a205w/proprietary/vendor/etc/init/init.vendor.rilcommon.rc \
+              vendor-a205w/proprietary/vendor/etc/init/init.baseband.rc \
+              vendor-a205w/proprietary/vendor/etc/init/init.exynos7885.rc; do
+              if [ -f "$f" ]; then
+                echo "### $f"
+                grep -Ein 'rild|rilpath|modem|ipc|sipc|cbd|tss310|rmnet|multipdp|baseband' "$f" || true
+              fi
+            done
+          } | tee ril-audit/report.txt
+
+      - name: Upload analysis report
+        uses: actions/upload-artifact@v4
+        with:
+          name: a205w-vendor-ril-analysis
+          path: ril-audit/report.txt
+          if-no-files-found: error
