@@ -128,7 +128,7 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
             rc = ktel_sim_service_set_status(sim_service, status);
         if (rc == 0) {
             int n = snprintf(sim_status, sizeof(sim_status),
-                "{\\"api_version\\":\\"1\\",\\"updated\\":true,\\"sim\\":\\"%s\\",\\"source\\":\\"local_control\\",\\"hardware_access\\":false}\\n",
+                "{\"api_version\":\"1\",\"updated\":true,\"sim\":\"%s\",\"source\":\"local_control\",\"hardware_access\":false}\n",
                 ktel_sim_status_name(ktel_sim_service_state(sim_service)->status));
             if (n > 0 && (size_t)n < sizeof(sim_status)) response = sim_status;
             else send_error(fd, "internal_error");
