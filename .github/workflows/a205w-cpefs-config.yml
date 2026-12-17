@@ -1,0 +1,118 @@
+name: Extract exact SM-A205W CPEFS modem configuration
+
+on:
+  push:
+    branches:
+      - feature/transport-core-v1
+    paths:
+      - .github/workflows/a205w-cpefs-config.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-cp-csc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Install firmware inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lz4 e2fsprogs file binutils
+
+      - name: Install pinned Samsung FUS downloader
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            https://github.com/topjohnwu/samloader-rs/releases/download/3.0.0/samloader-v3.0.0-linux-x86_64.zip \
+            -o /tmp/samloader.zip
+          unzip -q /tmp/samloader.zip -d /tmp/samloader
+          sudo install -m 0755 "$(find /tmp/samloader -type f -name samloader | head -n1)" /usr/local/bin/samloader
+          samloader --version
+
+      - name: Resolve exact SM-A205W firmware
+        id: firmware
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence firmware
+          samloader check-update -m SM-A205W -r SOL --all | tee evidence/fus-history.txt
+          VERSION="$(grep -E '^A205WVLSCCWD1/' evidence/fus-history.txt | head -n1 || true)"
+          if [ -z "$VERSION" ]; then
+            echo "Exact target firmware not found in Samsung FUS history."
+            exit 2
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$VERSION" | tee evidence/resolved-version.txt
+
+      - name: Download only CP and CSC components
+        shell: bash
+        env:
+          FIRMWARE_VERSION: ${{ steps.firmware.outputs.version }}
+        run: |
+          set -euo pipefail
+          samloader download -m SM-A205W -r SOL \
+            --version "$FIRMWARE_VERSION" \
+            --select cp,csc --threads 8 --out-dir firmware
+          find firmware -maxdepth 1 -type f -printf '%f %s bytes\n' | tee evidence/component-files.txt
+
+      - name: Inventory and inspect CP and CSC for CPEFS configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/extracted evidence/scans
+          shopt -s nullglob
+          for package in firmware/CP_*.tar.md5 firmware/CSC_*.tar.md5; do
+            [ -f "$package" ] || continue
+            base="$(basename "$package" .tar.md5)"
+            echo "===== $base =====" | tee -a evidence/package-inventory.txt
+            tar -tf "$package" | tee "evidence/$base-members.txt"
+
+            while IFS= read -r member; do
+              [ -n "$member" ] || continue
+              leaf="$(basename "$member")"
+              case "$leaf" in
+                *modem*|*cpefs*|*cpfs*|*efs*|*.img|*.img.lz4|*.bin|*.bin.lz4)
+                  safe="$(printf '%s' "$leaf" | tr -c 'A-Za-z0-9._-' '_')"
+                  raw="/tmp/${base}_${safe}.payload"
+                  tar -xOf "$package" "$member" > "$raw"
+                  input="$raw"
+                  if [[ "$member" == *.lz4 ]]; then
+                    output="${raw%.payload}.decoded"
+                    if lz4 -q -d "$raw" "$output"; then input="$output"; fi
+                  fi
+                  file "$input" | tee -a evidence/image-types.txt
+                  strings -a -n 6 "$input" 2>/dev/null |
+                    grep -iE -C 2 'cp\.xml|ModemIntfType|cpefs|umts_ipc0|s327ap|13500000\.dwmmc0' |
+                    head -n 300 > "evidence/scans/$safe.strings.txt" || true
+                  if [ -s "evidence/scans/$safe.strings.txt" ]; then
+                    echo "Candidate config strings in $member" | tee -a evidence/candidates.txt
+                  fi
+                  if file "$input" | grep -qi 'ext[234] filesystem'; then
+                    debugfs -R 'ls -l /' "$input" > "evidence/scans/$safe.root-list.txt" 2>&1 || true
+                    if grep -qi 'cp.xml' "evidence/scans/$safe.root-list.txt"; then
+                      debugfs -R 'dump /cp.xml evidence/extracted/cp.xml' "$input" 2>&1 |
+                        tee -a evidence/extract-cp-xml.log || true
+                    fi
+                  fi
+                  rm -f "$raw" "$input"
+                  ;;
+              esac
+            done < "evidence/$base-members.txt"
+          done
+
+          if [ ! -s evidence/candidates.txt ]; then
+            echo "No named CPEFS/CP XML candidate found in CP/CSC component inventory." |
+              tee evidence/no-config-candidate.txt
+          fi
+
+      - name: Upload CP and CSC configuration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-a205w-cpefs-config-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
