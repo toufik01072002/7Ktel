@@ -89,8 +89,8 @@ int main(void)
                 if (got != 1)
                     break;
                 ++used;
-                if (used >= 3u &&
-                    memcmp(request + used - 3u, ".\n", 2u) == 0) {
+                if (used >= 2u &&
+                    memcmp(request + used - 2u, ".\n", 2u) == 0) {
                     complete = 1;
                     break;
                 }
