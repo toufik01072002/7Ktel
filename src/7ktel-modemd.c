@@ -22,6 +22,7 @@
 #include "7ktel/apn_store.h"
 #include "7ktel/data_state.h"
 #include "7ktel/net_collector.h"
+#include "7ktel/data_controller.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -161,6 +162,29 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             if (n > 0 && (size_t)n < sizeof(apn_status)) response = apn_status;
             else send_error(fd, "internal_error");
         }
+    }
+    else if (strcmp(request, "7KTEL/1 data-enable") == 0 ||
+             strcmp(request, "7KTEL/1 data-disable") == 0) {
+        int enable = strcmp(request, "7KTEL/1 data-enable") == 0;
+        int rc = ktel_data_controller_set_enabled(enable != 0);
+        if (rc == -ENOTSUP)
+            send_error(fd, "data_backend_unavailable");
+        else if (rc != 0)
+            send_error(fd, "data_control_failed");
+        else
+            response = enable
+                ? "{\"api_version\":\"1\",\"accepted\":true,\"state\":\"enabled\",\"hardware_access\":true}\n"
+                : "{\"api_version\":\"1\",\"accepted\":true,\"state\":\"disabled\",\"hardware_access\":true}\n";
+    }
+    else if (strcmp(request, "7KTEL/1 data-control-status") == 0) {
+        struct ktel_data_control_status control;
+        int rc = ktel_data_controller_status(&control);
+        int n = snprintf(data_status, sizeof(data_status),
+            "{\"api_version\":\"1\",\"state\":\"%s\",\"backend_available\":%s,\"hardware_access\":false}\n",
+            rc == 0 ? ktel_data_control_state_name(control.state) : "unavailable",
+            rc == 0 && control.backend_available ? "true" : "false");
+        if (n > 0 && (size_t)n < sizeof(data_status)) response = data_status;
+        else send_error(fd, "internal_error");
     }
     else if (strcmp(request, "7KTEL/1 data-status") == 0) {
         int collect_rc = ktel_net_collect("/sys/class/net", &mobile_data);
