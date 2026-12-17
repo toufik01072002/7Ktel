@@ -21,6 +21,20 @@ struct ktel_sipc5_header {
     size_t padded_len;
 };
 
+/* Encoder options. Padding bytes are zero-filled to an 8-byte boundary. */
+#define KTEL_SIPC5_ENCODE_PADDING 0x01u
+#define KTEL_SIPC5_ENCODE_EXTENDED 0x02u
+
+/*
+ * Encodes one basic SIPC5 frame. Extended length is selected automatically
+ * when required, or can be forced with KTEL_SIPC5_ENCODE_EXTENDED.
+ * Returns 0 or a negative errno; out_len receives the padded wire length.
+ */
+int ktel_sipc5_encode_frame(uint8_t channel, const uint8_t *payload,
+                            size_t payload_len, unsigned int options,
+                            uint8_t *out, size_t out_capacity,
+                            size_t *out_len);
+
 /* Parses metadata only; it never performs I/O. Returns 0 or a negative errno. */
 int ktel_sipc5_parse_header(const uint8_t *data, size_t available,
                             struct ktel_sipc5_header *out);
