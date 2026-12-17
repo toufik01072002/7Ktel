@@ -42,6 +42,21 @@ int ktel_session_feed(struct ktel_session *session, const uint8_t *data, size_t 
     session->stats.feed_bytes += len;
     return ktel_sipc5_rx_feed(session->rx, data, len);
 }
+int ktel_session_send(struct ktel_session *session, struct ktel_tx_pump *tx,
+                      const uint8_t *frame, size_t len)
+{
+    int rc;
+    if (!session || !tx || !frame || len == 0) return -EINVAL;
+    if (ktel_link_get_state(session->link) != KTEL_LINK_UP) {
+        session->stats.rejected_sends++;
+        return -ENETDOWN;
+    }
+    if (len > UINT64_MAX - session->stats.send_bytes) return -EOVERFLOW;
+    session->stats.send_calls++;
+    rc = ktel_tx_pump_send(tx, frame, len);
+    if (rc > 0) session->stats.send_bytes += (uint64_t)rc;
+    return rc;
+}
 int ktel_session_get_stats(const struct ktel_session *session, struct ktel_session_stats *out)
 {
     if (!session || !out) return -EINVAL;
