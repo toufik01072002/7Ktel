@@ -5,7 +5,7 @@
 #include <unistd.h>
 #include "7ktel/client.h"
 
-enum page { HOME, DATA, SIM, SETTINGS };
+enum page { HOME, DATA, SIM, SETTINGS, APN_EDIT };
 static const char *fonts[] = {
     "/usr/share/fonts/ttf-dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/dejavu/DejaVuSans.ttf",
@@ -103,6 +103,9 @@ static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
 int main(int argc,char **argv) {
     SDL_Window *win; SDL_Renderer *ren; TTF_Font *font; SDL_Event ev;
     enum page current=HOME; int running=1,w=720,h=1560; Uint32 refresh=0;
+    char edit_name[KTEL_APN_NAME_MAX+1u]="", edit_apn[KTEL_APN_VALUE_MAX+1u]="";
+    char edit_user[KTEL_APN_USER_MAX+1u]="", edit_password[KTEL_APN_PASSWORD_MAX+1u]="";
+    char edit_message[96]=""; enum ktel_apn_auth edit_auth=KTEL_APN_AUTH_NONE; int edit_field=0;
     int daemon_ok=0; char daemon_text[96]="Service modem indisponible";
     char ifname[16],state[32],carrier[16],rx[32],tx[32];
     char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
@@ -127,10 +130,48 @@ int main(int argc,char **argv) {
                 SDL_GetRendererOutputSize(ren,&w,&h);
             else if(ev.type==SDL_MOUSEBUTTONDOWN) { x=ev.button.x; y=ev.button.y; }
             else if(ev.type==SDL_FINGERDOWN) { x=(int)(ev.tfinger.x*w); y=(int)(ev.tfinger.y*h); }
-            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_ESCAPE) running=0;
-            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT) current=(enum page)((current+1)%4);
-            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT) current=(enum page)((current+3)%4);
-            if(y>=h-92 && x>=0) current=(enum page)((x*4)/w);
+            else if(ev.type==SDL_TEXTINPUT && current==APN_EDIT && edit_field>=0 && edit_field<4) {
+                char *v[4]={edit_name,edit_apn,edit_user,edit_password};
+                size_t cap[4]={sizeof(edit_name),sizeof(edit_apn),sizeof(edit_user),sizeof(edit_password)};
+                size_t n=strlen(v[edit_field]), add=strlen(ev.text.text);
+                if(n+add<cap[edit_field]) memcpy(v[edit_field]+n,ev.text.text,add+1u);
+            }
+            else if(ev.type==SDL_KEYDOWN && current==APN_EDIT && ev.key.keysym.sym==SDLK_BACKSPACE && edit_field<4) {
+                char *v[4]={edit_name,edit_apn,edit_user,edit_password};
+                size_t n=strlen(v[edit_field]); if(n) v[edit_field][n-1u]='\0';
+            }
+            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_ESCAPE) {
+                if(current==APN_EDIT) { current=DATA; SDL_StopTextInput(); } else running=0;
+            }
+            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT && current!=APN_EDIT) current=(enum page)((current+1)%4);
+            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) current=(enum page)((current+3)%4);
+            if(current==DATA && y>=920 && y<1030) {
+                current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
+            } else if(current==APN_EDIT && y>=220 && y<780) {
+                edit_field=(y-220)/140; if(edit_field>3) edit_field=3;
+            } else if(current==APN_EDIT && y>=840 && y<920) {
+                edit_auth=(enum ktel_apn_auth)((edit_auth+1)%4);
+            } else if(current==APN_EDIT && y>=1050 && y<1140) {
+                struct ktel_apn_profile p={0}; char response[KTEL_CLIENT_RESPONSE_MAX];
+                snprintf(p.name,sizeof(p.name),"%s",edit_name);
+                snprintf(p.apn,sizeof(p.apn),"%s",edit_apn);
+                snprintf(p.username,sizeof(p.username),"%s",edit_user);
+                snprintf(p.password,sizeof(p.password),"%s",edit_password);
+                p.auth=edit_auth;
+                if(ktel_apn_profile_validate(&p)!=0)
+                    snprintf(edit_message,sizeof(edit_message),"Champs invalides");
+                else if(ktel_client_apn_save(NULL,&p,response,sizeof(response))!=0 ||
+                        !strstr(response,"\"saved\":true"))
+                    snprintf(edit_message,sizeof(edit_message),"Echec de sauvegarde");
+                else {
+                    snprintf(edit_message,sizeof(edit_message),"Profil APN enregistre");
+                    memset(edit_password,0,sizeof(edit_password));
+                    current=DATA; SDL_StopTextInput(); refresh=0;
+                }
+                ktel_apn_profile_clear_secrets(&p);
+            } else if(current==APN_EDIT && y>=1170 && y<1250) {
+                memset(edit_password,0,sizeof(edit_password)); current=DATA; SDL_StopTextInput();
+            } else if(y>=h-92 && x>=0 && current!=APN_EDIT) current=(enum page)((x*4)/w);
         }
         if(SDL_GetTicks()-refresh>5000) {
             char response[KTEL_CLIENT_RESPONSE_MAX];
@@ -168,6 +209,26 @@ int main(int argc,char **argv) {
             label(ren,font,apn_auth,240,820,w-262,white);
             label(ren,font,"Porteur detecte:",22,870,180,muted);
             label(ren,font,carrier,205,870,w-227,white);
+            rect(ren,22,920,w-44,78,35,82,115);
+            label(ren,font,"MODIFIER LE PROFIL APN",42,944,w-84,white);
+        } else if(current==APN_EDIT) {
+            label(ren,font,"Configuration du profil APN",22,130,w-44,white);
+            card(ren,font,22,190,w-44,112,"NOM DU PROFIL",edit_name[0]?edit_name:"Saisir le nom","Toucher pour saisir");
+            card(ren,font,22,320,w-44,112,"POINT D'ACCES APN",edit_apn[0]?edit_apn:"Saisir l'APN","Toucher pour saisir");
+            card(ren,font,22,450,w-44,112,"IDENTIFIANT",edit_user[0]?edit_user:"Optionnel","Toucher pour saisir");
+            { char mask[KTEL_APN_PASSWORD_MAX+1u]; size_t n=strlen(edit_password),k;
+              for(k=0;k<n;k++) mask[k]='*'; mask[n]='\0';
+              card(ren,font,22,580,w-44,112,"MOT DE PASSE",n?mask:"Optionnel","Saisie masquee"); }
+            rect(ren,22,840,w-44,72,35,48,67);
+            label(ren,font,"Authentification",40,862,220,muted);
+            label(ren,font,ktel_apn_auth_name(edit_auth),300,862,w-340,white);
+            label(ren,font,"Toucher pour changer le type",24,920,w-48,muted);
+            rect(ren,22,1050,w-44,78,35,105,75);
+            label(ren,font,"ENREGISTRER LE PROFIL",42,1074,w-84,white);
+            rect(ren,22,1170,w-44,70,55,65,82);
+            label(ren,font,"ANNULER",42,1190,w-84,white);
+            if(edit_message[0]) label(ren,font,edit_message,24,1280,w-48,white);
+            label(ren,font,"Enregistrer ne connecte pas la 4G.",24,1340,w-48,muted);
         } else if(current==SIM) {
             label(ren,font,"Carte SIM",22,130,w-44,white);
             card(ren,font,22,184,w-44,160,"ETAT SIM","Non verifiee","Backend modem reel requis");
