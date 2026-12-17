@@ -1,12 +1,12 @@
-# Session-gated transmit
+# Session-level SIPC5 transmission
 
-`ktel_session_send()` is the session-level entry point for transmitting an already-encoded frame through a caller-owned `ktel_tx_pump`.
+`ktel_session_send_message()` accepts a logical payload and channel while the link is UP.
 
-- Sends are accepted only while the associated link state is `UP`.
-- Calls while the link is not `UP` return `-ENETDOWN` without invoking the writer.
-- The session does not own or destroy the transmit pump.
-- The frame must already be encoded; this API does not construct SIPC5 headers or channel payloads.
-- Session and pump calls must be serialized by their owner.
-- Statistics distinguish accepted send calls/bytes from rejected sends.
+- Payloads fitting a basic SIPC5 frame use the basic encoder (including an optional extended header when requested).
+- Larger payloads use the multi-frame encoder and the caller-supplied 7-bit multi-frame ID.
+- The encoded byte stream is passed to the bounded TX stream API.
+- The session owns the temporary encoding buffer only for the duration of the call; the TX callback must consume/copy bytes synchronously.
+- The session and TX pump must be serialized by their owner.
+- The session does not open a modem device or choose a hardware transport.
 
-The fake-writer test verifies that no bytes are emitted while down and that a frame is passed through while up. No modem node, descriptor, ioctl, or hardware transport is used.
+The legacy `ktel_session_send()` API remains available for an already-encoded single frame. The stream TX API has a separate 1 MiB-plus-overhead bound so the original single-frame limit remains unchanged.
