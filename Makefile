@@ -8,6 +8,7 @@ CFLAGS ?= -O2
 CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -D_DEFAULT_SOURCE -Iinclude
 TARGET = build/7ktel
 MODEMD = build/7ktel-modemd
+CTL = build/7ktelctl
 SIPC5_TEST = build/test-sipc5
 ROUTER_TEST = build/test-router
 DISPATCH_TEST = build/test-dispatch
@@ -17,7 +18,7 @@ CLIENT_TEST = build/test-client
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
-all: $(TARGET) $(MODEMD) $(CLIENT_LIB)
+all: $(TARGET) $(MODEMD) $(CTL) $(CLIENT_LIB)
 
 $(TARGET): src/7ktel.c
 	mkdir -p build
@@ -26,6 +27,10 @@ $(TARGET): src/7ktel.c
 $(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/event.c include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h
 	mkdir -p build
 	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/event.c -o $@
+
+$(CTL): src/7ktelctl.c src/client.c include/7ktel/client.h
+	mkdir -p build
+	$(CC) $(CFLAGS) src/7ktelctl.c src/client.c -o $@
 
 $(CLIENT_LIB): src/client.c include/7ktel/client.h
 	mkdir -p build
@@ -69,6 +74,7 @@ check: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(EVENT_TES
 install: all
 	install -Dm755 $(TARGET) $(DESTDIR)$(BINDIR)/7ktel
 	install -Dm755 $(MODEMD) $(DESTDIR)$(BINDIR)/7ktel-modemd
+	install -Dm755 $(CTL) $(DESTDIR)$(BINDIR)/7ktelctl
 	install -Dm644 $(CLIENT_LIB) $(DESTDIR)$(LIBDIR)/lib7ktel-client.a
 	install -Dm644 include/7ktel/client.h $(DESTDIR)$(INCLUDEDIR)/7ktel/client.h
 
