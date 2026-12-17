@@ -46,14 +46,27 @@ JSON response unchanged:
 ```sh
 7ktelctl status
 7ktelctl sim-status
+7ktelctl sim-set-ready
+7ktelctl sim-set-absent
 7ktelctl sim-identity
 7ktelctl event-stats
 7ktelctl events-next
 7ktelctl --socket /run/7ktel/test.sock route-stats
 ```
 
-The supported commands are `status`, `version`, `sim-status`,
+The supported commands are `status`, `version`, `sim-status`, `sim-set-unknown`, `sim-set-absent`, `sim-set-not-ready`, `sim-set-pin-required`, `sim-set-puk-required`, `sim-set-ready`, `sim-set-error`,
 `sim-identity`, `event-stats`, `events-next`, `route-stats`, and
 `dispatch-stats`. The optional `--socket` argument selects an alternate
 absolute Unix socket path. A daemon/API error is returned as JSON; transport
 errors are reported on standard error with a nonzero exit status.
+
+## SIM state control (API v1)
+
+The daemon accepts the explicit local-control commands `sim-set-unknown`,
+`sim-set-absent`, `sim-set-not-ready`, `sim-set-pin-required`,
+`sim-set-puk-required`, `sim-set-ready`, and `sim-set-error`.
+These commands change only the daemon's in-memory SIM model and publish
+normal SIM events. They do not query, authenticate, power, reset, or otherwise
+operate the modem. They are intended for controlled service integration and
+simulation until a verified hardware event source is implemented. Access is
+restricted by the daemon's existing Unix peer-credential policy.
