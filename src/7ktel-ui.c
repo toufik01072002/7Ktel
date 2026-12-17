@@ -1,0 +1,153 @@
+#include <SDL.h>
+#include <SDL_ttf.h>
+#include <stdio.h>
+#include <string.h>
+#include "7ktel/client.h"
+
+enum page { HOME, DATA, SIM, SETTINGS };
+static const char *fonts[] = {
+    "/usr/share/fonts/ttf-dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", NULL
+};
+static void rect(SDL_Renderer *r, int x, int y, int w, int h,
+                 int red, int green, int blue) {
+    SDL_Rect q = {x,y,w,h};
+    SDL_SetRenderDrawColor(r, red, green, blue, 255);
+    SDL_RenderFillRect(r, &q);
+}
+static void label(SDL_Renderer *r, TTF_Font *f, const char *s,
+                  int x, int y, int maxw, SDL_Color c) {
+    SDL_Surface *p = TTF_RenderUTF8_Blended(f, s, c);
+    SDL_Texture *t;
+    SDL_Rect d;
+    if (!p) return;
+    t = SDL_CreateTextureFromSurface(r, p);
+    if (!t) { SDL_FreeSurface(p); return; }
+    d.x=x; d.y=y; d.w=p->w; d.h=p->h;
+    if (maxw > 0 && d.w > maxw) { d.h=d.h*maxw/d.w; d.w=maxw; }
+    SDL_RenderCopy(r,t,NULL,&d);
+    SDL_DestroyTexture(t); SDL_FreeSurface(p);
+}
+static TTF_Font *load_font(void) {
+    int i;
+    for (i=0; fonts[i]; ++i) {
+        TTF_Font *f=TTF_OpenFont(fonts[i],22);
+        if (f) return f;
+    }
+    return NULL;
+}
+static void sysread(const char *path,char *out,size_t cap,const char *fallback) {
+    FILE *f=fopen(path,"r"); size_t n;
+    if (!f) { snprintf(out,cap,"%s",fallback); return; }
+    n=fread(out,1,cap-1,f); fclose(f);
+    while (n && (out[n-1]=='\n'||out[n-1]=='\r'||out[n-1]==' ')) --n;
+    out[n]='\0'; if (!n) snprintf(out,cap,"%s",fallback);
+}
+static void network(char *name,char *state,char *carrier,char *rx,char *tx) {
+    unsigned i;
+    snprintf(name,16,"Aucune"); snprintf(state,32,"Indisponible");
+    snprintf(carrier,16,"Inconnu"); snprintf(rx,32,"--"); snprintf(tx,32,"--");
+    for(i=0;i<8;i++) {
+        char p[128]; snprintf(name,16,"rmnet%u",i);
+        snprintf(p,sizeof(p),"/sys/class/net/%s",name);
+        if (access(p,F_OK)!=0) continue;
+        snprintf(p,sizeof(p),"/sys/class/net/%s/operstate",name);
+        sysread(p,state,32,"Inconnu");
+        snprintf(p,sizeof(p),"/sys/class/net/%s/carrier",name);
+        sysread(p,carrier,16,"Inconnu");
+        snprintf(p,sizeof(p),"/sys/class/net/%s/statistics/rx_bytes",name);
+        sysread(p,rx,32,"--");
+        snprintf(p,sizeof(p),"/sys/class/net/%s/statistics/tx_bytes",name);
+        sysread(p,tx,32,"--"); return;
+    }
+}
+static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
+                 const char *head,const char *value,const char *detail) {
+    SDL_Color a={245,248,255,255}, b={160,176,198,255};
+    rect(r,x,y,w,h,28,41,60);
+    label(r,f,head,x+18,y+14,w-36,b);
+    label(r,f,value,x+18,y+52,w-36,a);
+    label(r,f,detail,x+18,y+h-36,w-36,b);
+}
+int main(int argc,char **argv) {
+    SDL_Window *win; SDL_Renderer *ren; TTF_Font *font; SDL_Event ev;
+    enum page current=HOME; int running=1,w=720,h=1560; Uint32 refresh=0;
+    int daemon_ok=0; char daemon_text[96]="Service modem indisponible";
+    char ifname[16],state[32],carrier[16],rx[32],tx[32];
+    SDL_Color white={245,248,255,255},muted={160,176,198,255};
+    if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.1.0"); return 0; }
+    if(argc!=1) { fprintf(stderr,"Usage: %s [--version]\n",argv[0]); return 2; }
+    if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0) { fprintf(stderr,"%s\n",SDL_GetError()); return 1; }
+    if(TTF_Init()!=0) { fprintf(stderr,"%s\n",TTF_GetError()); SDL_Quit(); return 1; }
+    win=SDL_CreateWindow("7Ktel",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
+                         720,1560,SDL_WINDOW_FULLSCREEN_DESKTOP|SDL_WINDOW_RESIZABLE);
+    if(!win) { fprintf(stderr,"%s\n",SDL_GetError()); TTF_Quit(); SDL_Quit(); return 1; }
+    ren=SDL_CreateRenderer(win,-1,SDL_RENDERER_SOFTWARE);
+    if(!ren) { fprintf(stderr,"%s\n",SDL_GetError()); SDL_DestroyWindow(win); TTF_Quit(); SDL_Quit(); return 1; }
+    font=load_font();
+    if(!font) { fprintf(stderr,"DejaVu Sans font not found\n"); SDL_DestroyRenderer(ren); SDL_DestroyWindow(win); TTF_Quit(); SDL_Quit(); return 1; }
+    SDL_GetRendererOutputSize(ren,&w,&h);
+    while(running) {
+        while(SDL_PollEvent(&ev)) {
+            int x=-1,y=-1;
+            if(ev.type==SDL_QUIT) running=0;
+            else if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_SIZE_CHANGED)
+                SDL_GetRendererOutputSize(ren,&w,&h);
+            else if(ev.type==SDL_MOUSEBUTTONDOWN) { x=ev.button.x; y=ev.button.y; }
+            else if(ev.type==SDL_FINGERDOWN) { x=(int)(ev.tfinger.x*w); y=(int)(ev.tfinger.y*h); }
+            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_ESCAPE) running=0;
+            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT) current=(enum page)((current+1)%4);
+            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT) current=(enum page)((current+3)%4);
+            if(y>=h-92 && x>=0) current=(enum page)((x*4)/w);
+        }
+        if(SDL_GetTicks()-refresh>5000) {
+            char response[KTEL_CLIENT_RESPONSE_MAX];
+            int rc=ktel_client_request(NULL,"status",response,sizeof(response));
+            daemon_ok=(rc==0);
+            if(rc!=0) snprintf(daemon_text,sizeof(daemon_text),"Service modem indisponible");
+            else if(strstr(response,"\"hardware_access\":false"))
+                snprintf(daemon_text,sizeof(daemon_text),"API active - modem materiel non integre");
+            else snprintf(daemon_text,sizeof(daemon_text),"Reponse du service recue");
+            network(ifname,state,carrier,rx,tx); refresh=SDL_GetTicks();
+        }
+        rect(ren,0,0,w,h,12,19,30);
+        rect(ren,0,0,w,104,18,28,43);
+        label(ren,font,"7Ktel",24,16,180,white);
+        label(ren,font,"CONNECTIVITE MOBILE",26,60,w-52,muted);
+        rect(ren,w-22,24,10,10,daemon_ok?65:205,daemon_ok?190:85,daemon_ok?125:85);
+        if(current==HOME) {
+            label(ren,font,"Vue generale",22,130,w-44,white);
+            card(ren,font,22,176,(w-58)/2,148,"MODEM","Non integre","Materiel non connecte");
+            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM","Non verifiee","Lecture physique indisponible");
+            card(ren,font,22,340,(w-58)/2,148,"RESEAU","Non confirme","Enregistrement non disponible");
+            card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"DONNEES 4G","Inactive","Aucune session confirmee");
+            rect(ren,22,510,w-44,100,35,48,67);
+            label(ren,font,daemon_text,40,530,w-80,muted);
+            label(ren,font,"Aucune valeur radio ou SIM n'est simulee.",40,568,w-80,muted);
+        } else if(current==DATA) {
+            label(ren,font,"Gestion des donnees mobiles",22,130,w-44,white);
+            card(ren,font,22,178,w-44,142,"SESSION MOBILE","Non activee","Aucune activation envoyee au modem");
+            card(ren,font,22,336,w-44,142,"INTERFACE RESEAU",ifname,state);
+            card(ren,font,22,494,w-44,142,"RX / TX (octets)",rx,tx);
+            label(ren,font,"Porteur detecte:",22,660,180,muted);
+            label(ren,font,carrier,205,660,w-227,white);
+            label(ren,font,"Gestion APN: prochaine fonctionnalite.",22,720,w-44,muted);
+        } else if(current==SIM) {
+            label(ren,font,"Carte SIM",22,130,w-44,white);
+            card(ren,font,22,184,w-44,160,"ETAT SIM","Non verifiee","Backend modem reel requis");
+            card(ren,font,22,360,w-44,160,"IDENTITE","Protegee","Aucun ICCID ou IMSI affiche");
+        } else {
+            label(ren,font,"Reglages",22,130,w-44,white);
+            card(ren,font,22,184,w-44,140,"VERSION","0.1.0","Interface SDL2 tactile");
+            card(ren,font,22,340,w-44,140,"ENTREES","Tactile + clavier","Fleches gauche/droite, Echap");
+        }
+        rect(ren,0,h-92,w,92,18,28,43);
+        { const char *tabs[4]={"Accueil","Donnees","SIM","Reglages"}; int i;
+          for(i=0;i<4;i++) label(ren,font,tabs[i],i*w/4+8,h-58,w/4-16,
+            current==i?(SDL_Color){105,190,255,255}:muted); }
+        SDL_RenderPresent(ren); SDL_Delay(30);
+    }
+    TTF_CloseFont(font); SDL_DestroyRenderer(ren); SDL_DestroyWindow(win);
+    TTF_Quit(); SDL_Quit(); return 0;
+}

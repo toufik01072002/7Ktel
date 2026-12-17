@@ -9,6 +9,7 @@ CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -D_DEFAULT_SOURCE -Iinclude
 TARGET = build/7ktel
 MODEMD = build/7ktel-modemd
 CTL = build/7ktelctl
+UI = build/7ktel-ui
 SIPC5_TEST = build/test-sipc5
 ROUTER_TEST = build/test-router
 DISPATCH_TEST = build/test-dispatch
@@ -25,7 +26,7 @@ TRANSPORT_TEST = build/test-transport
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
-all: $(TARGET) $(MODEMD) $(CTL) $(CLIENT_LIB)
+all: $(TARGET) $(MODEMD) $(CTL) $(UI) $(CLIENT_LIB)
 
 $(TARGET): src/7ktel.c
 	mkdir -p build
@@ -38,6 +39,10 @@ $(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_serv
 $(CTL): src/7ktelctl.c src/client.c include/7ktel/client.h
 	mkdir -p build
 	$(CC) $(CFLAGS) src/7ktelctl.c src/client.c -o $@
+
+$(UI): src/7ktel-ui.c src/client.c include/7ktel/client.h
+	mkdir -p build
+	$(CC) $(CFLAGS) src/7ktel-ui.c src/client.c -o $@ $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
 $(CLIENT_LIB): src/client.c include/7ktel/client.h
 	mkdir -p build
@@ -117,6 +122,7 @@ install: all
 	install -Dm755 $(TARGET) $(DESTDIR)$(BINDIR)/7ktel
 	install -Dm755 $(MODEMD) $(DESTDIR)$(BINDIR)/7ktel-modemd
 	install -Dm755 $(CTL) $(DESTDIR)$(BINDIR)/7ktelctl
+	install -Dm755 $(UI) $(DESTDIR)$(BINDIR)/7ktel-ui
 	install -Dm644 $(CLIENT_LIB) $(DESTDIR)$(LIBDIR)/lib7ktel-client.a
 	install -Dm644 include/7ktel/client.h $(DESTDIR)$(INCLUDEDIR)/7ktel/client.h
 

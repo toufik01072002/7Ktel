@@ -16,6 +16,8 @@ jobs:
   native:
     runs-on: ubuntu-latest
     steps:
+      - name: Install SDL development libraries
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libsdl2-dev libsdl2-ttf-dev
       - uses: actions/checkout@v4
       - name: Build and run complete test suite
         run: make clean check all
@@ -28,4 +30,4 @@ jobs:
         uses: docker://alpine:3.24
         with:
           entrypoint: /bin/sh
-          args: -c "apk add --no-cache build-base python3 && make clean check all"
+          args: -c "apk add --no-cache build-base python3 pkgconf sdl2-dev sdl2_ttf-dev && make clean check all"
