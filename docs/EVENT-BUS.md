@@ -9,5 +9,19 @@ empty queue returns -EAGAIN. The API is synchronous and currently not
 thread-safe; callers must serialize access until a dedicated worker model
 and synchronization are introduced.
 
-Events contain a type, monotonic producer-supplied sequence, and typed status
-fields. This module does not poll hardware or produce SIM observations itself.
+SIM model changes can use the `*_evented()` setters. They publish only when
+the underlying value actually changes. Status changes produce
+`sim_status`; ICCID/IMSI changes and identity clearing produce
+`sim_identity_changed`; authentication changes produce
+`sim_authentication`. Event payloads contain only the event type, sequence,
+and typed status/authentication fields. Identifier contents are never copied
+into the event queue.
+
+If event publication fails (for example, the queue is full), the SIM model
+change remains applied and the setter returns the event publication error.
+The caller must inspect the model sequence and event-bus dropped counter;
+it must not blindly retry the state mutation.
+
+The event bus does not poll hardware or produce SIM observations itself.
+The daemon currently remains in offline simulation mode and has no hardware
+access.
