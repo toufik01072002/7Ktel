@@ -81,6 +81,7 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     char sim_status[256];
     char sim_identity[256];
     char event_stats[256];
+    char event_next[320];
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
@@ -145,6 +146,27 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
             response = event_stats;
         else
             send_error(fd, "internal_error");
+    }
+    else if (strcmp(request, "7KTEL/1 events-next") == 0) {
+        struct ktel_event event;
+        int rc = ktel_event_next((struct ktel_event_bus *)events, &event);
+        int n;
+        if (rc == -EAGAIN) {
+            response = "{\"api_version\":\"1\",\"empty\":true,\"hardware_access\":false}\n";
+        } else if (rc != 0) {
+            send_error(fd, "event_read_failed");
+        } else {
+            n = snprintf(event_next, sizeof(event_next),
+                "{\"api_version\":\"1\",\"empty\":false,\"event\":\"%s\",\"sequence\":%llu,\"sim_status\":\"%s\",\"authentication\":\"%s\",\"hardware_access\":false}\n",
+                ktel_event_type_name(event.type),
+                (unsigned long long)event.sequence,
+                ktel_sim_status_name(event.sim_status),
+                ktel_sim_authentication_name(event.authentication));
+            if (n > 0 && (size_t)n < sizeof(event_next))
+                response = event_next;
+            else
+                send_error(fd, "internal_error");
+        }
     }
     else if (strcmp(request, "7KTEL/1 dispatch-stats") == 0) {
         int n = snprintf(dispatch_stats, sizeof(dispatch_stats),
