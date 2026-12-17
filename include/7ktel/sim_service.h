@@ -5,6 +5,19 @@
 
 struct ktel_event_bus;
 
+enum ktel_sim_source {
+    KTEL_SIM_SOURCE_OFFLINE = 0,
+    KTEL_SIM_SOURCE_LOCAL_CONTROL,
+    KTEL_SIM_SOURCE_BACKEND
+};
+
+struct ktel_sim_snapshot {
+    enum ktel_sim_status status;
+    const char *iccid;
+    const char *imsi;
+    enum ktel_sim_authentication authentication;
+};
+
 /*
  * SIM service policy layer. It owns the SIM state and identity models but
  * borrows the event bus. It does not access modem hardware.
@@ -13,7 +26,7 @@ struct ktel_sim_service {
     struct ktel_sim_state state;
     struct ktel_sim_identity identity;
     struct ktel_event_bus *events;
-    int locally_controlled;
+    enum ktel_sim_source source;
 };
 
 int ktel_sim_service_init(struct ktel_sim_service *service,
@@ -31,6 +44,9 @@ const struct ktel_sim_state *ktel_sim_service_state(
     const struct ktel_sim_service *service);
 const struct ktel_sim_identity *ktel_sim_service_identity(
     const struct ktel_sim_service *service);
+int ktel_sim_service_apply_backend_snapshot(
+    struct ktel_sim_service *service,
+    const struct ktel_sim_snapshot *snapshot);
 const char *ktel_sim_service_source(const struct ktel_sim_service *service);
 
 #endif
