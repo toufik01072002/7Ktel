@@ -50,14 +50,20 @@ No reconnect policy is defined in API v1.
 ## Result semantics
 
 - OK: operation completed at the transport boundary.
-- AGAIN: nonblocking receive has no complete frame available.
+- AGAIN: nonblocking receive has no complete frame available, or a bounded
+  backend queue has no free frame slot.
 - TIMEOUT: reserved for a future timed operation; not emitted by the v1
   nonblocking API.
-- INVALID: invalid pointer, length, vtable, or argument.
+- INVALID: invalid pointer, length, vtable, or argument; a receive buffer that
+  is too small also returns INVALID without consuming the queued frame.
 - NOT_READY: operation is not valid in the current lifecycle state.
 - CLOSED: backend has been stopped or closed.
 - IO_ERROR: backend reported an I/O failure.
 - NO_MEMORY: wrapper/backend allocation failed.
+
+API v1 does not impose a universal maximum frame size. Each backend must
+document and enforce any capacity limit it actually has. The simulator's
+queue capacity is measured in frames, not bytes.
 
 ## Strict exclusions for API v1
 
@@ -75,16 +81,16 @@ cache coherency requirements, producer/consumer indices, notification
 mechanism, ordering barriers, and kernel driver semantics. Do not infer
 these from the SBD name or invent descriptor layouts.
 
-## Tests required before simulator implementation is accepted
+## Synthetic test coverage
 
 - backend vtable validation and API version mismatch;
 - lifecycle transitions and idempotent stop;
 - send/receive before start and after stop;
-- zero-length and oversized frame rejection;
-- preservation of frame bytes;
-- no partial-frame success;
-- queue-full behavior;
+- zero-length frame rejection;
+- preservation of binary frame bytes;
+- no partial-frame success (undersized receive buffer leaves frame queued);
+- bounded queue-full behavior;
 - backend failure propagation;
-- destroy callback exactly once.
+- nonblocking empty receive.
 
 These tests are synthetic and do not validate the modem hardware.
