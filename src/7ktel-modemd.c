@@ -463,7 +463,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--apn-profile") == 0 && i + 1 < argc) apn_profile_path = argv[++i];
         else if (strcmp(argv[i], "--client-group") == 0 && i + 1 < argc) {
             struct group *group = getgrnam(argv[++i]);
-            if (!group) { fprintf(stderr, "unknown client group\\n"); return 2; }
+            if (!group) { fprintf(stderr, "unknown client group\n"); return 2; }
             client_gid = group->gr_gid;
         }
         else if (strcmp(argv[i], "--client-gid") == 0 && i + 1 < argc) {
@@ -472,7 +472,7 @@ int main(int argc, char **argv)
             errno = 0;
             value = strtoul(argv[++i], &end, 10);
             if (errno || !end || *end || (gid_t)value != value) {
-                fprintf(stderr, "invalid client GID\\n"); return 2;
+                fprintf(stderr, "invalid client GID\n"); return 2;
             }
             client_gid = (gid_t)value;
         }
@@ -486,8 +486,8 @@ int main(int argc, char **argv)
         return 2;
     }
     if (apn_profile_path[0] != '/') {
-        fprintf(stderr, "APN profile path must be absolute\\n");
+        fprintf(stderr, "APN profile path must be absolute\n");
         return 2;
     }
-    return serve(path, apn_profile_path, client_gid)
+    return serve(path, apn_profile_path, client_gid);
 }

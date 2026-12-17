@@ -20,7 +20,7 @@ Only one request is handled per connection.
 ## API v1 wire format
 
 Requests are UTF-8/ASCII command lines terminated by one newline. The maximum
-request payload is 128 bytes, excluding the newline. The protocol prefix is
+request payload is 512 bytes, excluding the newline. The protocol prefix is
 mandatory:
 
 - `7KTEL/1 status\n`
