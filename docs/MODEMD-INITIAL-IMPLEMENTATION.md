@@ -17,6 +17,30 @@ mkdir -p /run/7ktel
 The socket is created with mode 0660 and its group is selected with `--client-group NAME` or `--client-gid GID`. Existing paths are never replaced. The parent directory must be traversable only by root and the dedicated `7ktel` group; the socket is owned by root:7ktel.
 Only one request is handled per connection.
 
+## Alpine / OpenRC installation boundary
+
+Create a dedicated system group and add only the trusted account that launches
+the graphical interface:
+
+```sh
+addgroup -S 7ktel
+adduser <login> 7ktel
+```
+
+The account must start a new login session before the new supplementary group
+membership is applied. The OpenRC service creates `/run/7ktel` as root:7ktel
+mode 0750 and `/etc/7ktel` as root:root mode 0700. It starts the daemon with
+`--client-group 7ktel`; the socket is root:7ktel mode 0660. Enable it with:
+
+```sh
+rc-update add 7ktel-modemd default
+rc-service 7ktel-modemd start
+```
+
+Membership in `7ktel` grants access to the daemon API, including APN profile
+changes, so do not add untrusted accounts. The GUI does not receive root
+privileges and never opens modem device nodes.
+
 ## API v1 wire format
 
 Requests are UTF-8/ASCII command lines terminated by one newline. The maximum
