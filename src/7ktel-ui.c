@@ -133,11 +133,11 @@ static int data_control_status(char *state,size_t state_cap) {
 static int data_control_set(int enabled) {
     char response[KTEL_CLIENT_RESPONSE_MAX];
     const char *command = enabled ? "data-enable" : "data-disable";
-    const char *expected = enabled ? "\\"state\\":\\"enabled\\"" :
-                                     "\\"state\\":\\"disabled\\"";
+    const char *expected = enabled ? "\"state\":\"enabled\"" :
+                                     "\"state\":\"disabled\"";
     if (ktel_client_request(NULL,command,response,sizeof(response)) != 0)
         return -1;
-    return strstr(response,"\\"accepted\\":true") &&
+    return strstr(response,"\"accepted\":true") &&
            strstr(response,expected) ? 0 : -1;
 }
 static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
