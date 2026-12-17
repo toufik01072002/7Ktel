@@ -130,13 +130,13 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
                    "\"hardware_access\":false,\"transport\":\"not_initialized\"}\n";
-    else if (strncmp(request, "7KTEL/1 apn-save\\n", 17) == 0) {
+    else if (strncmp(request, "7KTEL/1 apn-save\n", 17) == 0) {
         struct ktel_apn_profile profile = {0};
         int rc = parse_apn_save(request, &profile);
         if (rc == 0) rc = ktel_apn_store_save(apn_profile_path, &profile);
         ktel_apn_profile_clear_secrets(&profile);
         if (rc == 0)
-            response = "{\\"api_version\\":\\"1\\",\\"saved\\":true,\\"credentials_exposed\\":false,\\"hardware_access\\":false}\\n";
+            response = "{\"api_version\":\"1\",\"saved\":true,\"credentials_exposed\":false,\"hardware_access\":false}\n";
         else
             send_error(fd, rc == -EINVAL ? "invalid_apn_profile" : "apn_save_failed");
     }
