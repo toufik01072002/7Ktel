@@ -130,6 +130,25 @@ jobs:
             done < "evidence/$base-members.txt"
           done
 
+          CSC_PACKAGE="$(find firmware -maxdepth 1 -type f -name 'CSC_*.tar.md5' | head -n1)"
+          if [ -n "$CSC_PACKAGE" ]; then
+            PIT_MEMBER="$(tar -tf "$CSC_PACKAGE" | grep -E '(^|/)A20_CAN_SINGLE\\.pit$|\\.pit
+      - name: Upload CP and CSC configuration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-a205w-cpefs-config-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
+ | head -n1 || true)"
+            if [ -n "$PIT_MEMBER" ]; then
+              tar -xOf "$CSC_PACKAGE" "$PIT_MEMBER" > evidence/extracted/A20_CAN_SINGLE.pit
+              samloader print-pit --file evidence/extracted/A20_CAN_SINGLE.pit |
+                tee evidence/a20-pit-layout.txt
+            fi
+          fi
+
           if [ ! -s evidence/candidates.txt ]; then
             echo "No named CPEFS/CP XML candidate found in CP/CSC component inventory." |
               tee evidence/no-config-candidate.txt
