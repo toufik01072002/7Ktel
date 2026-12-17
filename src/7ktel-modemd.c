@@ -106,14 +106,14 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     }
     else if (strcmp(request, "7KTEL/1 dispatch-stats") == 0) {
         int n = snprintf(dispatch_stats, sizeof(dispatch_stats),
-            "{\\"api_version\\":\\"1\\",\\"dispatcher\\":\\"ready\\","
-            "\\"hardware_access\\":false,\\"routes\\":{"
-            "\\"fmt\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
-            "\\"rfs\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
-            "\\"data\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
-            "\\"boot\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
-            "\\"dump\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
-            "\\"misc\\":{\\"registered\\":%s,\\"delivered\\":%zu}}}\\n",
+            "{\"api_version\":\"1\",\"dispatcher\":\"ready\","
+            "\"hardware_access\":false,\"routes\":{"
+            "\"fmt\":{\"registered\":%s,\"delivered\":%zu},"
+            "\"rfs\":{\"registered\":%s,\"delivered\":%zu},"
+            "\"data\":{\"registered\":%s,\"delivered\":%zu},"
+            "\"boot\":{\"registered\":%s,\"delivered\":%zu},"
+            "\"dump\":{\"registered\":%s,\"delivered\":%zu},"
+            "\"misc\":{\"registered\":%s,\"delivered\":%zu}}}\n",
             ktel_dispatcher_is_registered(dispatcher, KTEL_ROUTE_FMT) ? "true" : "false", ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_FMT),
             ktel_dispatcher_is_registered(dispatcher, KTEL_ROUTE_RFS) ? "true" : "false", ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_RFS),
             ktel_dispatcher_is_registered(dispatcher, KTEL_ROUTE_DATA) ? "true" : "false", ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_DATA),
