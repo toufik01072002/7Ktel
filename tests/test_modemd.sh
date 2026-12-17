@@ -61,6 +61,13 @@ assert '"profile_state":"ready"' in data, data
 assert '"apn":"internet.example"' in data, data
 assert '"auth":"pap"' in data, data
 assert "test-user" not in data and secret.decode() not in data, data
+data = request(b"7KTEL/1 data-status\n")
+assert '"registration":"unknown"' in data, data
+assert '"technology":"unknown"' in data, data
+assert '"session":"unknown"' in data, data
+assert '"interface_state":"unknown"' in data, data
+assert '"radio_source":"offline"' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 status\n")
 assert '"api_version":"1"' in data, data
 assert '"service":"7ktel-modemd"' in data, data

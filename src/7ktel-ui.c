@@ -92,6 +92,13 @@ static void apn_status(char *state,size_t state_cap,char *apn,size_t apn_cap,cha
         snprintf(apn,apn_cap,"--"); snprintf(auth,auth_cap,"--");
     }
 }
+static void data_status(char *registration,size_t reg_cap,char *technology,size_t rat_cap,char *session,size_t session_cap) {
+ char response[KTEL_CLIENT_RESPONSE_MAX];
+ if(ktel_client_request(NULL,"data-status",response,sizeof(response))!=0){snprintf(registration,reg_cap,"Indisponible");snprintf(technology,rat_cap,"Indisponible");snprintf(session,session_cap,"Indisponible");return;}
+ json_field(response,"registration",registration,reg_cap,"unknown");
+ json_field(response,"technology",technology,rat_cap,"unknown");
+ json_field(response,"session",session,session_cap,"unknown");
+}
 static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
                  const char *head,const char *value,const char *detail) {
     SDL_Color a={245,248,255,255}, b={160,176,198,255};
@@ -109,6 +116,7 @@ int main(int argc,char **argv) {
     int daemon_ok=0; char daemon_text[96]="Service modem indisponible";
     char ifname[16],state[32],carrier[16],rx[32],tx[32];
     char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
+    char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
     SDL_Color white={245,248,255,255},muted={160,176,198,255};
     if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.1.0"); return 0; }
     if(argc!=1) { fprintf(stderr,"Usage: %s [--version]\n",argv[0]); return 2; }
@@ -145,7 +153,7 @@ int main(int argc,char **argv) {
             }
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT && current!=APN_EDIT) current=(enum page)((current+1)%4);
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) current=(enum page)((current+3)%4);
-            if(current==DATA && y>=920 && y<1030) {
+            if(current==DATA && y>=990 && y<1070) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
             } else if(current==APN_EDIT && y>=190 && y<710) {
                 edit_field=(y-190)/130; if(edit_field>3) edit_field=3;
@@ -183,6 +191,7 @@ int main(int argc,char **argv) {
             else snprintf(daemon_text,sizeof(daemon_text),"Reponse du service recue");
             network(ifname,state,carrier,rx,tx);
             apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
+            data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state));
             refresh=SDL_GetTicks();
         }
         rect(ren,0,0,w,h,12,19,30);
@@ -201,16 +210,18 @@ int main(int argc,char **argv) {
             label(ren,font,"Aucune valeur radio ou SIM n'est simulee.",40,568,w-80,muted);
         } else if(current==DATA) {
             label(ren,font,"Gestion des donnees mobiles",22,130,w-44,white);
-            card(ren,font,22,178,w-44,142,"SESSION MOBILE","Non activee","Aucune activation envoyee au modem");
+            card(ren,font,22,178,w-44,142,"SESSION MOBILE",session_state,"Etat fourni par le service 7Ktel");
             card(ren,font,22,336,w-44,142,"INTERFACE RESEAU",ifname,state);
-            card(ren,font,22,494,w-44,142,"RX / TX (octets)",rx,tx);
-            card(ren,font,22,660,w-44,142,"PROFIL APN",apn,apn_state);
-            label(ren,font,"Authentification:",22,820,210,muted);
-            label(ren,font,apn_auth,240,820,w-262,white);
-            label(ren,font,"Porteur detecte:",22,870,180,muted);
-            label(ren,font,carrier,205,870,w-227,white);
-            rect(ren,22,920,w-44,78,35,82,115);
-            label(ren,font,"MODIFIER LE PROFIL APN",42,944,w-84,white);
+            label(ren,font,"Reseau:",22,480,130,muted); label(ren,font,registration,160,480,w-182,white);
+            label(ren,font,"Technologie:",22,520,130,muted); label(ren,font,technology,160,520,w-182,white);
+            card(ren,font,22,560,w-44,142,"RX / TX (octets)",rx,tx);
+            card(ren,font,22,720,w-44,142,"PROFIL APN",apn,apn_state);
+            label(ren,font,"Authentification:",22,880,210,muted);
+            label(ren,font,apn_auth,240,880,w-262,white);
+            label(ren,font,"Porteur detecte:",22,920,180,muted);
+            label(ren,font,carrier,205,920,w-227,white);
+            rect(ren,22,990,w-44,78,35,82,115);
+            label(ren,font,"MODIFIER LE PROFIL APN",42,1014,w-84,white);
         } else if(current==APN_EDIT) {
             label(ren,font,"Configuration du profil APN",22,130,w-44,white);
             card(ren,font,22,190,w-44,112,"NOM DU PROFIL",edit_name[0]?edit_name:"Saisir le nom","Toucher pour saisir");

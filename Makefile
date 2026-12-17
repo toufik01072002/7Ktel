@@ -25,6 +25,7 @@ TX_PUMP_TEST = build/test-tx-pump
 TRANSPORT_TEST = build/test-transport
 APN_TEST = build/test-apn
 APN_STORE_TEST = build/test-apn-store
+DATA_STATE_TEST = build/test-data-state
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -36,7 +37,7 @@ $(TARGET): src/7ktel.c
 
 $(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c src/apn.c src/apn_store.c include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h include/7ktel/sim_service.h include/7ktel/apn.h include/7ktel/apn_store.h
 	mkdir -p build
-	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c src/apn.c src/apn_store.c -o $@
+	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c src/apn.c src/apn_store.c src/data_state.c -o $@
 
 $(CTL): src/7ktelctl.c src/client.c src/apn.c include/7ktel/client.h include/7ktel/apn.h
 	mkdir -p build
@@ -112,7 +113,11 @@ $(TRANSPORT_TEST): tests/test_transport.c src/transport.c src/transport_sim.c in
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_transport.c src/transport.c src/transport_sim.c -o $@
 
-check: all $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST)
+$(DATA_STATE_TEST): tests/test_data_state.c src/data_state.c include/7ktel/data_state.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_data_state.c src/data_state.c -o $@
+
+check: all $(DATA_STATE_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(SIPC5_RX_TEST)
@@ -129,6 +134,7 @@ check: all $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_
 	./$(TRANSPORT_TEST)
 	./$(APN_TEST)
 	./$(APN_STORE_TEST)
+	./$(DATA_STATE_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all

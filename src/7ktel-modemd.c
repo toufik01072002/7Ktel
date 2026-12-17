@@ -20,11 +20,13 @@
 #include "7ktel/event.h"
 #include "7ktel/apn.h"
 #include "7ktel/apn_store.h"
+#include "7ktel/data_state.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
 #define DEFAULT_SOCKET "/run/7ktel/modemd.sock"
 #define DEFAULT_APN_PROFILE "/etc/7ktel/apn-profile"
+static struct ktel_data_state mobile_data;
 #define REQUEST_MAX 512
 #define REQUEST_TIMEOUT_MS 2000
 
@@ -125,6 +127,7 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
     char event_stats[256];
     char event_next[320];
     char apn_status[512];
+    char data_status[640];
     const struct ktel_sim_state *sim = ktel_sim_service_state(sim_service);
     const struct ktel_sim_identity *identity = ktel_sim_service_identity(sim_service);
     if (strcmp(request, "7KTEL/1 status") == 0)
@@ -157,6 +160,20 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             if (n > 0 && (size_t)n < sizeof(apn_status)) response = apn_status;
             else send_error(fd, "internal_error");
         }
+    }
+    else if (strcmp(request, "7KTEL/1 data-status") == 0) {
+        int n = snprintf(data_status, sizeof(data_status),
+            "{\\"api_version\\":\\"1\\",\\"registration\\":\\"%s\\","
+            "\\"technology\\":\\"%s\\",\\"session\\":\\"%s\\","
+            "\\"interface_state\\":\\"%s\\",\\"interface\\":\\"%s\\","
+            "\\"rx_bytes\\":%llu,\\"tx_bytes\\":%llu,"
+            "\\"sequence\\":%llu,\\"radio_source\\":\\"offline\\","
+            "\\"interface_source\\":\\"offline\\",\\"hardware_access\\":false}\\n",
+            ktel_registration_name(mobile_data.registration), ktel_radio_technology_name(mobile_data.technology),
+            ktel_data_session_name(mobile_data.session), ktel_interface_state_name(mobile_data.interface_state),
+            mobile_data.interface_name, (unsigned long long)mobile_data.rx_bytes,
+            (unsigned long long)mobile_data.tx_bytes, (unsigned long long)mobile_data.sequence);
+        if(n>0&&(size_t)n<sizeof(data_status))response=data_status;else send_error(fd,"internal_error");
     }
     else if (strcmp(request, "7KTEL/1 version") == 0)
         response = "{\"api_version\":\"1\",\"version\":\"" VERSION "\","
@@ -393,6 +410,7 @@ static int serve(const char *path, const char *apn_profile_path, gid_t client_gi
     if (safe_socket_path(path) != 0) return 2;
     router = ktel_router_create();
     if (!router) { perror("router initialization"); return 1; }
+    ktel_data_state_init(&mobile_data);
     events = ktel_event_bus_create();
     if (!events) { perror("event bus initialization"); ktel_router_destroy(router); return 1; }
     if (ktel_sim_service_init(&sim_service, events) != 0) {
