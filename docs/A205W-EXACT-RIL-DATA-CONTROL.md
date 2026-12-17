@@ -148,3 +148,6 @@ The exact CP/CSC extraction completed successfully in GitHub Actions run [501830
 The CP package contains `modem.bin.lz4` and `modem_debug.bin.lz4`. The modem binary strings identify `S327APT515`, `S327AP_A205`, and `A205W.001`, independently confirming the exact A205W/S327AP modem firmware family. The CSC package contains `A20_CAN_SINGLE.pit`, `cache.img.lz4`, `omr.img.lz4`, and `product.img.lz4`. The first scan did not recover `cp.xml`; the modem-debug payload is a ZIP archive and the CSC images are Android sparse filesystems, so the workflow has been extended to inspect their contents rather than treating them as opaque blobs.
 
 Evidence artifact: `exact-a205w-cpefs-config-evidence`, Actions run 50183048188.
+
+
+The follow-up inspection also extracts the exact `A20_CAN_SINGLE.pit` table from the CSC package and runs the pinned Samsung tooling's PIT parser. This should identify the firmware's actual CPEFS partition entry (name, partition ID and image/size metadata), so the next extraction step can target the correct partition rather than guessing from a partition label.
