@@ -17,9 +17,9 @@ $(TARGET): src/7ktel.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $< -o $@
 
-$(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h
+$(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/event.c include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h
 	mkdir -p build
-	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c -o $@
+	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/event.c -o $@
 
 $(SIPC5_TEST): tests/test_sipc5.c src/sipc5.c include/7ktel/sipc5.h
 	mkdir -p build
