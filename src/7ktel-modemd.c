@@ -12,6 +12,7 @@
 #include <sys/types.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include "7ktel/router.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -69,9 +70,10 @@ static void send_error(int fd, const char *error)
         (void)send_all(fd, response, (size_t)n);
 }
 
-static void reply(int fd, const char *request)
+static void reply(int fd, const char *request, const struct ktel_router *router)
 {
     const char *response = NULL;
+    char route_stats[512];
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
@@ -79,6 +81,27 @@ static void reply(int fd, const char *request)
     else if (strcmp(request, "7KTEL/1 version") == 0)
         response = "{\"api_version\":\"1\",\"version\":\"" VERSION "\","
                    "\"hardware_access\":false}\n";
+    else if (strcmp(request, "7KTEL/1 route-stats") == 0) {
+        int n = snprintf(route_stats, sizeof(route_stats),
+            "{\\"api_version\\":\\"1\\",\\"router\\":\\"ready\\","
+            "\\"hardware_access\\":false,\\"queues\\":{"
+            "\\"fmt\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
+            "\\"rfs\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
+            "\\"data\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
+            "\\"boot\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
+            "\\"dump\\":{\\"messages\\":%zu,\\"bytes\\":%zu},"
+            "\\"misc\\":{\\"messages\\":%zu,\\"bytes\\":%zu}}}\\n",
+            ktel_router_queued_messages(router, KTEL_ROUTE_FMT), ktel_router_queued_bytes(router, KTEL_ROUTE_FMT),
+            ktel_router_queued_messages(router, KTEL_ROUTE_RFS), ktel_router_queued_bytes(router, KTEL_ROUTE_RFS),
+            ktel_router_queued_messages(router, KTEL_ROUTE_DATA), ktel_router_queued_bytes(router, KTEL_ROUTE_DATA),
+            ktel_router_queued_messages(router, KTEL_ROUTE_BOOT), ktel_router_queued_bytes(router, KTEL_ROUTE_BOOT),
+            ktel_router_queued_messages(router, KTEL_ROUTE_DUMP), ktel_router_queued_bytes(router, KTEL_ROUTE_DUMP),
+            ktel_router_queued_messages(router, KTEL_ROUTE_MISC), ktel_router_queued_bytes(router, KTEL_ROUTE_MISC));
+        if (n > 0 && (size_t)n < sizeof(route_stats))
+            response = route_stats;
+        else
+            send_error(fd, "internal_error");
+    }
     else if (strncmp(request, "7KTEL/", 6) != 0)
         send_error(fd, "invalid_request");
     else
@@ -114,7 +137,7 @@ static int remaining_ms(const struct timespec *deadline)
     return (int)((ns + 999999LL) / 1000000LL);
 }
 
-static void handle_client(int fd)
+static void handle_client(int fd, const struct ktel_router *router)
 {
     char request[REQUEST_MAX + 1];
     size_t used = 0;
@@ -171,7 +194,7 @@ static void handle_client(int fd)
         return;
     }
     request[used] = '\0';
-    reply(fd, request);
+    reply(fd, request, router);
 }
 
 static int serve(const char *path)
@@ -180,8 +203,11 @@ static int serve(const char *path)
     struct sockaddr_un addr;
     struct sigaction sa;
     mode_t old_mask;
+    struct ktel_router *router;
 
     if (safe_socket_path(path) != 0) return 2;
+    router = ktel_router_create();
+    if (!router) { perror("router initialization"); return 1; }
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (server < 0) { perror("socket"); return 1; }
     memset(&addr, 0, sizeof(addr));
@@ -189,11 +215,11 @@ static int serve(const char *path)
     memcpy(addr.sun_path, path, strlen(path) + 1);
     old_mask = umask(0077);
     if (bind(server, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-        umask(old_mask); perror("bind"); close(server); return 1;
+        umask(old_mask); perror("bind"); close(server); ktel_router_destroy(router); return 1;
     }
     umask(old_mask);
     if (chmod(path, 0660) != 0 || listen(server, 8) != 0) {
-        perror("chmod/listen"); close(server); unlink(path); return 1;
+        perror("chmod/listen"); close(server); unlink(path); ktel_router_destroy(router); return 1;
     }
 
     memset(&sa, 0, sizeof(sa));
@@ -211,11 +237,12 @@ static int serve(const char *path)
             if (stopping) break;
             perror("accept"); break;
         }
-        handle_client(client);
+        handle_client(client, router);
         close(client);
     }
     close(server);
     unlink(path);
+    ktel_router_destroy(router);
     return 0;
 }
 
