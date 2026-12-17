@@ -105,8 +105,65 @@ static void test_rejections(void)
     ktel_sipc5_decoder_destroy(d);
 }
 
+
+static void test_encoder_basic_and_roundtrip(void)
+{
+    const uint8_t payload[] = {'7','K','t','e','l'};
+    uint8_t wire[64];
+    size_t wire_len = 0;
+    struct ktel_sipc5_decoder *d;
+    struct capture c = {0};
+    assert(ktel_sipc5_encode_frame(235, payload, sizeof(payload), 0,
+                                   wire, sizeof(wire), &wire_len) == 0);
+    assert(wire_len == 9);
+    assert(wire[0] == 0xF8 && wire[1] == 235);
+    assert(wire[2] == 9 && wire[3] == 0);
+    d = ktel_sipc5_decoder_create();
+    assert(d);
+    assert(ktel_sipc5_decoder_feed(d, wire, wire_len, capture_message, &c) == (int)wire_len);
+    assert(c.count == 1 && c.channel == 235 && c.len == sizeof(payload));
+    assert(memcmp(c.data, payload, sizeof(payload)) == 0);
+    ktel_sipc5_decoder_destroy(d);
+}
+
+static void test_encoder_padding_and_extended(void)
+{
+    uint8_t payload[65530];
+    uint8_t *wire = malloc(65550);
+    size_t wire_len = 0;
+    struct ktel_sipc5_header h;
+    assert(wire);
+    memset(payload, 0xA5, sizeof(payload));
+    assert(ktel_sipc5_encode_frame(10, payload, 5, KTEL_SIPC5_ENCODE_PADDING,
+                                   wire, 64, &wire_len) == 0);
+    assert(wire_len == 8 && wire[0] == 0xFC);
+    assert(wire[5] == 0 && wire[6] == 0 && wire[7] == 0);
+    assert(ktel_sipc5_parse_header(wire, wire_len, &h) == 0);
+    assert(h.frame_len == 9 && h.padded_len == 16);
+    assert(ktel_sipc5_encode_frame(10, payload, 65530,
+                                   KTEL_SIPC5_ENCODE_EXTENDED,
+                                   wire, 65550, &wire_len) == 0);
+    assert(wire_len == 65536);
+    assert(wire[0] == 0xFA);
+    assert(ktel_sipc5_parse_header(wire, 6, &h) == 0);
+    assert(h.extended_length && h.frame_len == 65536);
+    free(wire);
+}
+
+static void test_encoder_errors(void)
+{
+    uint8_t out[8];
+    size_t out_len = 99;
+    assert(ktel_sipc5_encode_frame(1, NULL, 1, 0, out, sizeof(out), &out_len) == -EINVAL);
+    assert(ktel_sipc5_encode_frame(1, NULL, 0, 0, out, 3, &out_len) == -ENOSPC);
+    assert(ktel_sipc5_encode_frame(1, NULL, 0, 0x80, out, sizeof(out), &out_len) == -EINVAL);
+}
+
 int main(void)
 {
+    test_encoder_basic_and_roundtrip();
+    test_encoder_padding_and_extended();
+    test_encoder_errors();
     test_parser();
     test_fragmented_stream();
     test_multi_reassembly();
