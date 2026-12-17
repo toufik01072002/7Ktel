@@ -15,3 +15,5 @@ The daemon command 7KTEL/1 sim-identity exposes only availability booleans and
 authentication state; it never returns ICCID or IMSI values. The current source
 is offline and both availability flags remain false. No modem device access,
 ioctl, APDU, AT command, network configuration, or persistent storage occurs.
+
+The daemon initializes an empty identity object at startup and derives availability flags, authentication label, and sequence from that object. Since the hardware source is intentionally offline, these values remain false/unknown/zero until a future trusted protocol adapter updates the model.
