@@ -47,6 +47,21 @@ assert '"router":"ready"' in data, data
 assert '"fmt":{"messages":0,"bytes":0}' in data, data
 assert '"data":{"messages":0,"bytes":0}' in data, data
 assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 sim-set-ready\\n")
+assert '"updated":true' in data, data
+assert '"sim":"ready"' in data, data
+assert '"source":"local_control"' in data, data
+data = request(b"7KTEL/1 sim-status\\n")
+assert '"sim":"ready"' in data, data
+assert '"sequence":1' in data, data
+data = request(b"7KTEL/1 events-next\\n")
+assert '"event":"sim_status"' in data, data
+data = request(b"7KTEL/1 sim-set-absent\\n")
+assert '"sim":"absent"' in data, data
+data = request(b"7KTEL/1 sim-set-invalid\\n")
+assert '"error":"invalid_sim_status"' in data, data
+data = request(b"7KTEL/1 sim-status\\n")
+assert '"sim":"absent"' in data, data
 data = request(b"7KTEL/1 sim-status\n")
 assert '"sim":"unknown"' in data, data
 assert '"source":"offline"' in data, data
