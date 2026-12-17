@@ -8,7 +8,7 @@ MODEMD = build/7ktel-modemd
 SIPC5_TEST = build/test-sipc5
 ROUTER_TEST = build/test-router
 DISPATCH_TEST = build/test-dispatch
-SIM_TEST = build/test-sim
+SIM_TEST = build/test-sim\nEVENT_TEST = build/test-event
 
 .PHONY: all check install clean
 all: $(TARGET) $(MODEMD)
@@ -37,7 +37,7 @@ $(SIM_TEST): tests/test_sim.c src/sim.c include/7ktel/sim.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_sim.c src/sim.c -o $@
 
-check: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST)
+$(EVENT_TEST): tests/test_event.c src/event.c include/7ktel/event.h include/7ktel/sim.h\n\tmkdir -p build\n\t$(CC) $(CFLAGS) tests/test_event.c src/event.c -o $@\n\ncheck: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(EVENT_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(ROUTER_TEST)
