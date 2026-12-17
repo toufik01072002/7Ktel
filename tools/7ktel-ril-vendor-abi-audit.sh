@@ -58,7 +58,15 @@ for rel in $files; do
         failed=1
         continue
     }
-    printf '%s\n' "$dynamic" | sed -n 's/.*Shared library: \[\([^]]*\)\].*/NEEDED path='"$rel"' soname=\1/p'
+    sonames=$(printf '%s\n' "$dynamic" |
+        sed -n 's/.*Shared library: \[//p' |
+        sed 's/\].*//')
+    if [ -n "$sonames" ]; then
+        printf '%s\n' "$sonames" | while IFS= read -r soname; do
+            [ -n "$soname" ] || continue
+            printf 'NEEDED path=%s soname=%s\n' "$rel" "$soname"
+        done
+    fi
     count=$((count + 1))
 done
 
