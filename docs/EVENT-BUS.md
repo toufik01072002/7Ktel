@@ -25,3 +25,15 @@ it must not blindly retry the state mutation.
 The event bus does not poll hardware or produce SIM observations itself.
 The daemon currently remains in offline simulation mode and has no hardware
 access.
+
+## Socket API
+
+Authorized local clients can request `7KTEL/1 events-next` to consume one
+queued event. The response reports the event name, sequence, SIM status, and
+authentication state; it never includes ICCID or IMSI values. If the queue is
+empty, the daemon returns `empty: true` immediately. Clients may poll this
+command and use `event-stats` to monitor queue depth and dropped events.
+
+The daemon is still offline-only. No SIM event is generated from modem hardware
+at this stage; events become available only when an internal SIM model update
+publishes them.
