@@ -77,3 +77,17 @@ Until those checks pass, 7Ktel's data-control backend must remain fail-closed an
 ## Licensing note
 
 The reference repository is GPL-3.0-or-later. This document records observations and links to the source; it does not copy implementation code. Any future code reuse or derivative work must be reviewed for license compatibility before integration.
+
+
+## Primary library source links
+
+The findings above can be checked against these exact source files at the inspected library revision:
+
+- [GPRS command IDs and packed structures — include/gprs.h](https://github.com/kbc-developers/external_libsamsung-ipc/blob/00c0e2f3a09731f5b0161ab528e56c906c3f28aa/include/gprs.h)
+- [Legacy PDP structure initialization — samsung-ipc/gprs.c](https://github.com/kbc-developers/external_libsamsung-ipc/blob/00c0e2f3a09731f5b0161ab528e56c906c3f28aa/samsung-ipc/gprs.c)
+- [Per-device callback dispatch — samsung-ipc/ipc.c](https://github.com/kbc-developers/external_libsamsung-ipc/blob/00c0e2f3a09731f5b0161ab528e56c906c3f28aa/samsung-ipc/ipc.c)
+- [Supported legacy device table — samsung-ipc/ipc_devices.c](https://github.com/kbc-developers/external_libsamsung-ipc/blob/00c0e2f3a09731f5b0161ab528e56c906c3f28aa/samsung-ipc/ipc_devices.c)
+- [i9300 GPRS callbacks — samsung-ipc/devices/i9300/i9300.c](https://github.com/kbc-developers/external_libsamsung-ipc/blob/00c0e2f3a09731f5b0161ab528e56c906c3f28aa/samsung-ipc/devices/i9300/i9300.c)
+- [n7100 GPRS callbacks — samsung-ipc/devices/n7100/n7100.c](https://github.com/kbc-developers/external_libsamsung-ipc/blob/00c0e2f3a09731f5b0161ab528e56c906c3f28aa/samsung-ipc/devices/n7100/n7100.c)
+
+The command constants and structure sizes in these files must not be copied into the 7Ktel A205W implementation until corroborated by an A205W-matching vendor source or a trustworthy, decoded capture.
