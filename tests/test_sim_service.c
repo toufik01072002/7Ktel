@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 #include "7ktel/sim_service.h"
 #include "7ktel/event.h"
 
@@ -12,8 +13,10 @@ int main(void)
 
     assert(events != NULL);
     assert(ktel_sim_service_init(&service, events) == 0);
+    assert(strcmp(ktel_sim_service_source(&service), "offline") == 0);
     assert(ktel_sim_service_set_iccid(&service, "1234567890123456789") == -EACCES);
     assert(ktel_sim_service_set_status(&service, KTEL_SIM_READY) == 0);
+    assert(strcmp(ktel_sim_service_source(&service), "local_control") == 0);
     assert(ktel_sim_service_state(&service)->status == KTEL_SIM_READY);
     assert(ktel_sim_service_set_iccid(&service, "1234567890123456789") == 0);
     assert(ktel_sim_service_set_imsi(&service, "12345678901234") == 0);
