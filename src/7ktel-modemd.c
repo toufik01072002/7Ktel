@@ -15,6 +15,7 @@
 #include "7ktel/router.h"
 #include "7ktel/dispatch.h"
 #include "7ktel/sim.h"
+#include "7ktel/sim_service.h"
 #include "7ktel/event.h"
 
 #define VERSION "0.2.0"
@@ -292,17 +293,20 @@ static int serve(const char *path)
     mode_t old_mask;
     struct ktel_router *router;
     struct ktel_dispatcher *dispatcher;
-    struct ktel_sim_state sim;
-    struct ktel_sim_identity identity;
+    struct ktel_sim_service sim_service;
     struct ktel_event_bus *events;
 
     if (safe_socket_path(path) != 0) return 2;
     router = ktel_router_create();
     if (!router) { perror("router initialization"); return 1; }
-    ktel_sim_state_init(&sim);
-    ktel_sim_identity_init(&identity);
     events = ktel_event_bus_create();
     if (!events) { perror("event bus initialization"); ktel_router_destroy(router); return 1; }
+    if (ktel_sim_service_init(&sim_service, events) != 0) {
+        fprintf(stderr, "SIM service initialization failed\\n");
+        ktel_event_bus_destroy(events);
+        ktel_router_destroy(router);
+        return 1;
+    }
     dispatcher = ktel_dispatcher_create(router);
     if (!dispatcher) { perror("dispatcher initialization"); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1; }
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -334,7 +338,9 @@ static int serve(const char *path)
             if (stopping) break;
             perror("accept"); break;
         }
-        handle_client(client, router, dispatcher, &sim, &identity, events);
+        handle_client(client, router, dispatcher,
+                       ktel_sim_service_state(&sim_service),
+                       ktel_sim_service_identity(&sim_service), events);
         close(client);
     }
     close(server);
