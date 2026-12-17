@@ -18,8 +18,11 @@ verify the actual device state before enabling live IPC.
 - Every other 7Ktel component (SIM, registration, calls, SMS, USSD, audio
   coordination, and packet-data control) uses a protected local Unix socket.
 - No client module opens an IPC node, even for a status query.
-- One daemon instance is allowed. A private runtime lock prevents accidental
-  duplicate daemon instances.
+- One daemon instance is allowed. `7ktel-modemd` holds an advisory `flock`
+  on `/run/7ktel/modemd.lock` for its complete lifetime. The lock file must
+  be a regular file owned by the daemon effective UID with mode `0600`.
+  A second cooperating daemon fails before creating its socket or initializing
+  services. The kernel releases the lock when the daemon exits.
 - Device permissions must grant access only to the daemon's dedicated
   service identity (or a narrowly controlled privileged launcher).
 - The daemon must not expose arbitrary device operations, raw ioctl calls,
@@ -47,7 +50,7 @@ and controlled testing before relying on it.
 1. Start only after Alpine has mounted `/proc`, `/sys`, and `/dev`.
 2. Verify both expected IPC nodes and their character-device identities.
 3. Verify no process currently holds either endpoint.
-4. Acquire the private daemon-instance lock.
+4. Acquire the private daemon-instance lock before initializing services.
 5. Validate socket directory ownership and restrictive permissions.
 6. Only after the transport implementation is validated may the daemon open
    the IPC endpoints.
@@ -55,7 +58,8 @@ and controlled testing before relying on it.
    start partial telephony services.
 8. On shutdown, stop accepting client requests, finish or cancel transactions
    safely, close the daemon-owned descriptors, and remove only the daemon's
-   own runtime socket and lock artifacts.
+   own runtime socket. Keep the lock file in place; the kernel releases the
+   advisory lock when the process closes its descriptor.
 
 Opening and closing the current Eureka misc-device endpoints can trigger
 communication initialization and termination. Therefore, discovery and
