@@ -82,6 +82,12 @@ data = request(b"7KTEL/1 apn-status\n")
 assert '"profile_state":"absent"' in data, data
 assert '"configured":false' in data, data
 assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 data-preflight\n")
+assert '"preflight":"blocked"' in data, data
+assert '"apn_configured":false' in data, data
+assert '"backend_available":false' in data, data
+assert '"activation_performed":false' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 data-control-status\n")
 assert '"state":"unavailable"' in data, data
 assert '"backend_available":false' in data, data
@@ -105,6 +111,13 @@ assert '"profile_state":"ready"' in data, data
 assert '"apn":"internet.example"' in data, data
 assert '"auth":"pap"' in data, data
 assert "test-user" not in data and secret.decode() not in data, data
+data = request(b"7KTEL/1 data-preflight\n")
+assert '"preflight":"blocked"' in data, data
+assert '"apn_configured":true' in data, data
+assert '"apn_profile_state":"ready"' in data, data
+assert '"backend_available":false' in data, data
+assert '"activation_performed":false' in data, data
+assert secret.decode() not in data and "test-user" not in data, data
 data = request(b"7KTEL/1 data-status\n")
 assert '"registration":"unknown"' in data, data
 assert '"technology":"unknown"' in data, data
