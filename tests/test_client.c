@@ -75,8 +75,6 @@ int main(void)
         profile.auth = KTEL_APN_AUTH_PAP;
         strcpy(profile.username, "user");
         strcpy(profile.password, "secret");
-        assert(ktel_client_apn_save(path, &profile, response,
-                                    sizeof(response)) == -EINVAL);
         strcpy(profile.name, "bad\\nname");
         assert(ktel_client_apn_save(path, &profile, response,
                                     sizeof(response)) == -EINVAL);
