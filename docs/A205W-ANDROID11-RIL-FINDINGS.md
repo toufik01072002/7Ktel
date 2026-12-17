@@ -26,7 +26,7 @@ Static ELF inspection confirms these symbols in the shared Exynos7885 `libsec-ri
 
 The binary also contains `SockMHIIoChannel`, `SockPhonetIoChannel`, `DevIoctlIoChannel`, `rmnet_mhi0`, `pdpContextTable`, and related data-call strings. These identify implementation paths and candidate transport classes, but do not by themselves prove which IO channel is selected on the SM-A205W or which exact modem message payloads are sent.
 
-The RIL init scripts in this common tree start `rild` and a second instance (`rild -c 2`). The baseband init configures the `radio` partition as `/dev/mbin0`, starts `cbd` with `-tss310`, and adjusts `rmnet0` through `rmnet7`. These are Android vendor boot/runtime arrangements, not instructions for 7Ktel to start or take over those services in Alpine.
+The common device tree sets `vendor.sec.rild.libpath=/vendor/lib64/libsec-ril.so` and `vendor.sec.rild.libpath2=/vendor/lib64/libsec-ril-dsds.so`. Its RIL init scripts start `rild` and a second instance (`rild -c 2`). The baseband init configures the `radio` partition as `/dev/mbin0`, starts `cbd` with `-tss310`, and adjusts `rmnet0` through `rmnet7`. These are Android vendor boot/runtime arrangements, not instructions for 7Ktel to start or take over those services in Alpine.
 
 ## Recovered data-control call chain (shared reference only)
 
