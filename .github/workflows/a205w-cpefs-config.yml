@@ -133,8 +133,19 @@ jobs:
                   if file "$input" | grep -qi 'ext[234] filesystem'; then
                     debugfs -R 'ls -l /' "$input" > "evidence/scans/$safe.root-list.txt" 2>&1 || true
                     debugfs -R 'find / -name cp.xml' "$input" > "evidence/scans/$safe.cp-xml-find.txt" 2>&1 || true
+                    while IFS= read -r candidate_path; do
+                      [ -n "$candidate_path" ] || continue
+                      candidate_name="$(printf '%s' "$candidate_path" | tr '/' '_' | tr -c 'A-Za-z0-9._-' '_')"
+                      candidate_out="evidence/extracted/$safe.$candidate_name"
+                      if debugfs -R "dump $candidate_path $candidate_out" "$input" > "evidence/scans/$safe.cp-xml-dump.txt" 2>&1; then
+                        if [ -s "$candidate_out" ]; then
+                          echo "Extracted $candidate_path from $member to $candidate_out" |
+                            tee -a evidence/candidates.txt
+                        fi
+                      fi
+                    done < <(grep -oE '/[^[:space:]]*cp[.]xml' "evidence/scans/$safe.cp-xml-find.txt" | sort -u)
                     if grep -qi 'cp.xml' "evidence/scans/$safe.cp-xml-find.txt"; then
-                      echo "cp.xml candidate found in $member" | tee -a evidence/candidates.txt
+                      echo "cp.xml path reported in filesystem $member" | tee -a evidence/candidates.txt
                     fi
                   fi
                   rm -f "$raw" "$input"
