@@ -200,7 +200,7 @@ static int remaining_ms(const struct timespec *deadline)
     return (int)((ns + 999999LL) / 1000000LL);
 }
 
-static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity)
+static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher, const struct ktel_sim_state *sim, const struct ktel_sim_identity *identity, const struct ktel_event_bus *events)
 {
     char request[REQUEST_MAX + 1];
     size_t used = 0;
@@ -280,19 +280,19 @@ static int serve(const char *path)
     events = ktel_event_bus_create();
     if (!events) { perror("event bus initialization"); ktel_router_destroy(router); return 1; }
     dispatcher = ktel_dispatcher_create(router);
-    if (!dispatcher) { perror("dispatcher initialization"); ktel_router_destroy(router); return 1; }
+    if (!dispatcher) { perror("dispatcher initialization"); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1; }
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (server < 0) { perror("socket"); ktel_dispatcher_destroy(dispatcher); ktel_router_destroy(router); return 1; }
+    if (server < 0) { perror("socket"); ktel_dispatcher_destroy(dispatcher); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1; }
     memset(&addr, 0, sizeof(addr));
     addr.sun_family = AF_UNIX;
     memcpy(addr.sun_path, path, strlen(path) + 1);
     old_mask = umask(0077);
     if (bind(server, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-        umask(old_mask); perror("bind"); close(server); ktel_dispatcher_destroy(dispatcher); ktel_router_destroy(router); return 1;
+        umask(old_mask); perror("bind"); close(server); ktel_dispatcher_destroy(dispatcher); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1;
     }
     umask(old_mask);
     if (chmod(path, 0660) != 0 || listen(server, 8) != 0) {
-        perror("chmod/listen"); close(server); unlink(path); ktel_dispatcher_destroy(dispatcher); ktel_router_destroy(router); return 1;
+        perror("chmod/listen"); close(server); unlink(path); ktel_dispatcher_destroy(dispatcher); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1;
     }
 
     memset(&sa, 0, sizeof(sa));
@@ -316,6 +316,7 @@ static int serve(const char *path)
     close(server);
     unlink(path);
     ktel_dispatcher_destroy(dispatcher);
+    ktel_event_bus_destroy(events);
     ktel_router_destroy(router);
     return 0;
 }
