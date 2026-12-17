@@ -79,7 +79,8 @@ int ktel_session_send_message(struct ktel_session *session,
         return -ENETDOWN;
     }
 
-    if (payload_len <= UINT16_MAX - 4u) {
+    if (payload_len <= (((options & KTEL_SIPC5_ENCODE_EXTENDED) != 0) ?
+                        KT_SIPC5_MAX_FRAME - 6u : UINT16_MAX - 4u)) {
         if (payload_len > SIZE_MAX - 14u)
             return -EOVERFLOW;
         capacity = payload_len + 14u;
@@ -94,7 +95,8 @@ int ktel_session_send_message(struct ktel_session *session,
     if (!wire)
         return -ENOMEM;
 
-    if (payload_len <= UINT16_MAX - 4u)
+    if (payload_len <= (((options & KTEL_SIPC5_ENCODE_EXTENDED) != 0) ?
+                        KT_SIPC5_MAX_FRAME - 6u : UINT16_MAX - 4u))
         rc = ktel_sipc5_encode_frame(channel, payload, payload_len, options,
                                      wire, capacity, &wire_len);
     else
