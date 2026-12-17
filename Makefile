@@ -136,6 +136,7 @@ install: all
 	install -Dm755 $(MODEMD) $(DESTDIR)$(BINDIR)/7ktel-modemd
 	install -Dm755 $(CTL) $(DESTDIR)$(BINDIR)/7ktelctl
 	install -Dm755 $(UI) $(DESTDIR)$(BINDIR)/7ktel-ui
+	install -Dm755 openrc/7ktel-modemd $(DESTDIR)/etc/init.d/7ktel-modemd
 	install -Dm644 $(CLIENT_LIB) $(DESTDIR)$(LIBDIR)/lib7ktel-client.a
 	install -Dm644 include/7ktel/client.h $(DESTDIR)$(INCLUDEDIR)/7ktel/client.h
 

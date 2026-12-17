@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+
+name="7Ktel modem daemon"
+description="7Ktel local telephony API daemon"
+command="/usr/bin/7ktel-modemd"
+command_args="--serve --client-group 7ktel"
+command_background="yes"
+pidfile="/run/7ktel-modemd.pid"
+
+depend() {
+    need localmount
+    after bootmisc
+}
+
+start_pre() {
+    getent group 7ktel >/dev/null 2>&1 || {
+        eerror "The dedicated 7ktel group must exist before starting the daemon."
+        return 1
+    }
+    checkpath --directory --owner root:root --mode 0700 /etc/7ktel
+    checkpath --directory --owner root:7ktel --mode 0750 /run/7ktel
+}

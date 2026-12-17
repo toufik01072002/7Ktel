@@ -8,7 +8,8 @@ LOG="${TMPDIR:-/tmp}/7ktel-modemd-test-$.log"
 APNDIR="${TMPDIR:-/tmp}/7ktel-apn-test-$"
 APNFILE="$APNDIR/profile"
 mkdir -m 700 "$APNDIR"
-"$BIN" --serve --socket "$TMP" --apn-profile "$APNFILE" > /dev/null 2>"$LOG" &
+CLIENT_GID="$(id -g)"
+"$BIN" --serve --socket "$TMP" --apn-profile "$APNFILE" --client-gid "$CLIENT_GID" > /dev/null 2>"$LOG" &
 PID=$!
 cleanup() {
   kill "$PID" 2>/dev/null || true
@@ -122,4 +123,5 @@ data = request(b"x" * 513 + b"\n")
 assert '"error":"request_too_large"' in data, data
 PY
 [ "$(stat -c '%a' "$TMP")" = 660 ]
+[ "$(stat -c %g "$TMP")" = "$CLIENT_GID" ]
 echo "7ktel-modemd API v1 tests: PASS"

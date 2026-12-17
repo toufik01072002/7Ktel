@@ -14,7 +14,7 @@ mkdir -p /run/7ktel
 /usr/bin/7ktel-modemd --serve
 ```
 
-The socket is created with mode 0660. Existing paths are never replaced.
+The socket is created with mode 0660 and its group is selected with `--client-group NAME` or `--client-gid GID`. Existing paths are never replaced. The parent directory must be traversable only by root and the dedicated `7ktel` group; the socket is owned by root:7ktel.
 Only one request is handled per connection.
 
 ## API v1 wire format
@@ -40,10 +40,7 @@ The CLI can query the daemon without accessing modem endpoints:
 
 ## Client and privilege boundary
 
-The socket is not world-writable. Mode 0660 is a filesystem permission
-boundary, not a complete authorization design. Before installation, the
-dedicated group and OpenRC service account must be designed and tested.
-No client other than the daemon may ever access modem device nodes.
+The socket is not world-writable. Kernel Unix-socket path permissions are the access-control boundary. The daemon does not reject clients based only on their primary GID, so supplementary membership in `7ktel` works. Only trusted users belong in that group. The APN profile directory remains root-owned mode 0700; only the daemon accesses it. No client other than the daemon may ever access modem device nodes.
 
 ## Validation
 

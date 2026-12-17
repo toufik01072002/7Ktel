@@ -10,6 +10,7 @@
 #include <time.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <grp.h>
 #include <sys/un.h>
 #include <unistd.h>
 #include "7ktel/router.h"
@@ -292,22 +293,6 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         (void)send_all(fd, response, strlen(response));
 }
 
-static int authorize_client(int fd)
-{
-#ifdef SO_PEERCRED
-    struct ucred cred;
-    socklen_t length = sizeof(cred);
-    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &length) != 0)
-        return 0;
-    /* Until a dedicated 7ktel group is installed, allow root and the
-       daemon's own effective UID only. */
-    return cred.uid == 0 || cred.uid == geteuid();
-#else
-    (void)fd;
-    return 0;
-#endif
-}
-
 static int remaining_ms(const struct timespec *deadline)
 {
     struct timespec now;
@@ -326,10 +311,6 @@ static void handle_client(int fd, const char *apn_profile_path, const struct kte
     int complete = 0, multiline = 0;
     struct timespec deadline;
 
-    if (!authorize_client(fd)) {
-        send_error(fd, "access_denied");
-        return;
-    }
     if (clock_gettime(CLOCK_MONOTONIC, &deadline) != 0) {
         send_error(fd, "internal_error");
         return;
@@ -398,7 +379,7 @@ static void handle_client(int fd, const char *apn_profile_path, const struct kte
     reply(fd, request, apn_profile_path, router, dispatcher, sim_service, events);
 }
 
-static int serve(const char *path, const char *apn_profile_path)
+static int serve(const char *path, const char *apn_profile_path, gid_t client_gid)
 {
     int server;
     struct sockaddr_un addr;
@@ -432,7 +413,8 @@ static int serve(const char *path, const char *apn_profile_path)
         umask(old_mask); perror("bind"); close(server); ktel_dispatcher_destroy(dispatcher); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1;
     }
     umask(old_mask);
-    if (chmod(path, 0660) != 0 || listen(server, 8) != 0) {
+    if (chown(path, geteuid(), client_gid) != 0 ||
+        chmod(path, 0660) != 0 || listen(server, 8) != 0) {
         perror("chmod/listen"); close(server); unlink(path); ktel_dispatcher_destroy(dispatcher); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1;
     }
 
@@ -467,6 +449,7 @@ int main(int argc, char **argv)
     const char *path = DEFAULT_SOCKET;
     const char *apn_profile_path = DEFAULT_APN_PROFILE;
     int i, run = 0;
+    gid_t client_gid = getegid();
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         puts("7ktel-modemd " VERSION " (API v" API_VERSION ")"); return 0;
     }
@@ -478,8 +461,23 @@ int main(int argc, char **argv)
         if (strcmp(argv[i], "--serve") == 0) run = 1;
         else if (strcmp(argv[i], "--socket") == 0 && i + 1 < argc) path = argv[++i];
         else if (strcmp(argv[i], "--apn-profile") == 0 && i + 1 < argc) apn_profile_path = argv[++i];
+        else if (strcmp(argv[i], "--client-group") == 0 && i + 1 < argc) {
+            struct group *group = getgrnam(argv[++i]);
+            if (!group) { fprintf(stderr, "unknown client group\\n"); return 2; }
+            client_gid = group->gr_gid;
+        }
+        else if (strcmp(argv[i], "--client-gid") == 0 && i + 1 < argc) {
+            char *end = NULL;
+            unsigned long value;
+            errno = 0;
+            value = strtoul(argv[++i], &end, 10);
+            if (errno || !end || *end || (gid_t)value != value) {
+                fprintf(stderr, "invalid client GID\\n"); return 2;
+            }
+            client_gid = (gid_t)value;
+        }
         else {
-            fprintf(stderr, "Usage: %s --check|--version|--serve [--socket ABSOLUTE_PATH]\n", argv[0]);
+            fprintf(stderr, "Usage: %s --check|--version|--serve [--socket ABSOLUTE_PATH] [--client-group NAME|--client-gid GID]\n", argv[0]);
             return 2;
         }
     }
@@ -491,5 +489,5 @@ int main(int argc, char **argv)
         fprintf(stderr, "APN profile path must be absolute\\n");
         return 2;
     }
-    return serve(path, apn_profile_path);
+    return serve(path, apn_profile_path, client_gid)
 }

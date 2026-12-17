@@ -30,7 +30,7 @@ activate mobile data.
 The daemon also accepts a privileged, bounded multiline `7KTEL/1 apn-save`
 request. Its fields are profile name, APN, authentication mode, username, and
 password, each on its own line, followed by a line containing only a dot.
-The request is accepted only from the root UID or the daemon effective UID,
+The request is accepted only over the protected Unix socket, whose parent directory and socket are restricted to root and the dedicated `7ktel` group,
 validated with the APN profile rules, and written through the atomic private
 store. The response confirms only whether saving succeeded; it never echoes
 the profile or credentials. Saving a profile does not activate mobile data.
