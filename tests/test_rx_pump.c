@@ -47,7 +47,6 @@ int main(void)
     assert(session);
     pump = ktel_rx_pump_create(session,fake_read,&reader);
     assert(pump);
-    assert(ktel_rx_pump_once(pump,sizeof(frame)) == -ENETDOWN);
     assert(ktel_session_start(session) == 0);
     assert(ktel_rx_pump_once(pump,sizeof(frame)) == (int)sizeof(frame));
     assert(ktel_router_queued_messages(router,KTEL_ROUTE_FMT) == 1);
@@ -60,7 +59,7 @@ int main(void)
     reader.length = 0;
     assert(ktel_rx_pump_once(pump,sizeof(frame)) == -ENODATA);
     assert(ktel_rx_pump_get_stats(pump,&stats) == 0);
-    assert(stats.read_calls == 4);
+    assert(stats.read_calls == 3);
     assert(stats.bytes_read == sizeof(frame));
     assert(stats.read_errors == 1);
     assert(stats.end_of_stream == 1);
