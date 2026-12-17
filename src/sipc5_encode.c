@@ -59,3 +59,68 @@ int ktel_sipc5_encode_frame(uint8_t channel, const uint8_t *payload,
     *out_len = wire_len;
     return 0;
 }
+
+/*
+ * Multi-frame SIPC5 uses a 16-bit frame length and a 5-byte header.
+ * Consequently each fragment carries at most UINT16_MAX - 5 bytes.
+ */
+int ktel_sipc5_encode_multi_message(uint8_t channel, uint8_t multi_id,
+                                    const uint8_t *payload, size_t payload_len,
+                                    unsigned int options, uint8_t *out,
+                                    size_t out_capacity, size_t *out_len)
+{
+    const size_t max_payload = UINT16_MAX - 5u;
+    size_t remaining;
+    size_t total = 0;
+    size_t offset = 0;
+    size_t fragments;
+    size_t i;
+
+    if ((!payload && payload_len) || !out || !out_len)
+        return -EINVAL;
+    if (multi_id >= KT_SIPC5_MULTI_IDS)
+        return -EINVAL;
+    if (options & ~KTEL_SIPC5_ENCODE_PADDING)
+        return -EINVAL;
+    if (payload_len > KT_SIPC5_MAX_MESSAGE)
+        return -EMSGSIZE;
+
+    fragments = payload_len ? (payload_len + max_payload - 1u) / max_payload : 1u;
+    remaining = payload_len;
+    for (i = 0; i < fragments; ++i) {
+        size_t part = remaining > max_payload ? max_payload : remaining;
+        size_t frame_len = 5u + part;
+        size_t padding = (options & KTEL_SIPC5_ENCODE_PADDING) ?
+                         ((8u - (frame_len & 7u)) & 7u) : 0u;
+        if (frame_len + padding > SIZE_MAX - total)
+            return -EOVERFLOW;
+        total += frame_len + padding;
+        remaining -= part;
+    }
+    if (out_capacity < total)
+        return -ENOSPC;
+
+    remaining = payload_len;
+    for (i = 0; i < fragments; ++i) {
+        size_t part = remaining > max_payload ? max_payload : remaining;
+        size_t frame_len = 5u + part;
+        size_t padding = (options & KTEL_SIPC5_ENCODE_PADDING) ?
+                         ((8u - (frame_len & 7u)) & 7u) : 0u;
+        int more = i + 1u < fragments;
+        out[offset] = (uint8_t)(0xFBu |
+                      ((options & KTEL_SIPC5_ENCODE_PADDING) ? 0x04u : 0u));
+        out[offset + 1u] = channel;
+        out[offset + 2u] = (uint8_t)(frame_len & 0xFFu);
+        out[offset + 3u] = (uint8_t)((frame_len >> 8) & 0xFFu);
+        out[offset + 4u] = (uint8_t)(multi_id | (more ? 0x80u : 0u));
+        if (part)
+            memcpy(out + offset + 5u, payload + (payload_len - remaining), part);
+        if (padding)
+            memset(out + offset + frame_len, 0, padding);
+        offset += frame_len + padding;
+        remaining -= part;
+    }
+
+    *out_len = total;
+    return 0;
+}
