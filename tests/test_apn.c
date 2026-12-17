@@ -31,6 +31,7 @@ int main(void)
     strcpy(p.name, "bad\nname");
     assert(ktel_apn_profile_validate(&p) == -EINVAL);
 
+    strcpy(p.name, "Operator profile");
     strcpy(p.username, "subscriber");
     strcpy(p.password, "private-value");
     ktel_apn_profile_clear_secrets(&p);
