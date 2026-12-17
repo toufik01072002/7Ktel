@@ -12,6 +12,8 @@ The A205W downstream device tree identifies the modem as `s327ap` and the kernel
 
 Repository: [replicant-hardware_ril_samsung-ril](https://github.com/kbc-developers/replicant-hardware_ril_samsung-ril)
 
+Associated library inspected: [external_libsamsung-ipc](https://github.com/kbc-developers/external_libsamsung-ipc), revision `00c0e2f3a09731f5b0161ab528e56c906c3f28aa`.
+
 Inspected revision: `73cde24d9690e2b9d4fb588fa8cc54fa50ef0b3e`
 
 Relevant source:
@@ -31,29 +33,41 @@ The inspected `data.c` implements the Android RIL data-call lifecycle as a multi
 4. `ril_data_connection_enable()` calls `ipc_client_gprs_activate()` for the CID, then configures the network interface from the modem-provided IP, gateway, netmask and DNS values.
 5. `ril_data_connection_disable()` first resets interface addresses and disables the interface, then calls `ipc_client_gprs_deactivate()` for the CID.
 
-The same file also contains handlers for packet-service state, PDP context responses, IP configuration and data-call status. Thus, a complete implementation is not just one on/off command: it coordinates modem transactions, asynchronous responses, CID bookkeeping, status notifications and host network configuration.
+The same file also contains handlers for packet-service state, PDP context responses, IP configuration and data-call status. Thus, a complete implementation is not just one on/off command: it coordinates modem transactions, asynchronous responses, CID bookkeeping, status notifications and host network configuration. However, the meaning of the generic activation/deactivation callbacks depends on the selected device backend; inspecting the library backend is essential before treating these calls as modem operations.
 
 ## What this establishes — and what it does not
 
 Established from the inspected source:
-- Samsung's historical RIL separates PDP definition, PDP credentials/context configuration, activation, IP configuration and deactivation.
+- Samsung's historical RIL separates PDP definition, PDP credentials/context configuration, an activation callback, IP configuration and a deactivation callback.
 - The RIL tracks a CID and an interface per data connection.
-- Interface setup occurs after the activation operation and uses modem-reported network parameters.
-- The deactivation path coordinates host interface cleanup with a modem deactivation request.
+- Interface setup occurs after the activation callback and uses modem-reported network parameters.
+- The deactivation path coordinates host interface cleanup with a deactivation callback.
+- The library's i9300 backend implements both GPRS activation and deactivation callbacks as unconditional `return 0;` stubs. The n7100 backend does the same. Therefore those callback invocations are not evidence that a modem activation/deactivation message was transmitted.
 
 Not established for the A205W:
-- That this exact RIL revision supports the `s327ap` modem.
+- That this exact RIL revision supports the `s327ap` modem. The inspected library revision's device table lists legacy devices such as crespo, aries, galaxys2, maguro, piranha, i9300 and n7100; it contains no A205W or `s327ap` device descriptor.
 - That its command IDs, payload structures, field sizes, sequencing and response semantics match the A205W firmware.
 - That the installed modem firmware accepts these requests over the current kernel's `umts_ipc0` endpoint.
 - That the legacy implementation's network-interface handling is suitable for Alpine Linux.
+
+## Library-level findings
+
+At library revision `00c0e2f3a09731f5b0161ab528e56c906c3f28aa`:
+- `include/gprs.h` declares legacy GPRS IPC command identifiers, including `IPC_GPRS_DEFINE_PDP_CONTEXT` (`0x0D01`) and `IPC_GPRS_PDP_CONTEXT` (`0x0D04`), and packed data structures for PDP definition, credentials/context, packet-service state, IP configuration and call status.
+- `samsung-ipc/gprs.c` initializes the legacy PDP definition structure with an enable byte, CID, magic byte `0x02` and a 124-byte APN field. It also initializes the credentials/context structure with enable/CID, fixed magic fields and 32-byte username/password fields. These are observations about this legacy library only, not validated A205W wire layouts.
+- `samsung-ipc/ipc.c` dispatches `ipc_client_gprs_activate()` and `ipc_client_gprs_deactivate()` through per-device function pointers. The generic API itself does not define a universal modem message.
+- The inspected device table contains legacy targets including i9300 and n7100, but no A205W or `s327ap` descriptor. In `devices/i9300/i9300.c`, both GPRS callbacks simply return success without sending a GPRS IPC request; the n7100 callbacks are also no-op success stubs.
+- The library's device-specific transport code is centered on legacy device backends (including XMM626-family paths), not the A205W Exynos7885/S327AP shared-memory/SIPC5 topology.
+
+This materially narrows the value of the reference: the generic Samsung-RIL flow and legacy packet-data structures are useful historical documentation, but this particular library revision is not a drop-in backend for the A205W. In particular, a zero return from its generic activation callback must never be interpreted as proof of PDP activation.
 
 ## 7Ktel safety decision
 
 Do not port or transmit the reference commands yet. In particular, the function names above are not wire-protocol specifications. Before enabling hardware access, 7Ktel must obtain and verify the matching Samsung IPC definitions and modem-generation support, then establish the exact message layouts and response handling for `s327ap`.
 
 Required evidence before a live PDP implementation:
-1. Identify the exact upstream `libsamsung-ipc` revision and supported modem generation associated with the reference RIL.
-2. Compare its modem-generation selection and GPRS/PDP definitions with the A205W kernel device tree and the actual A205W vendor RIL.
+1. Identify the actual A205W vendor RIL implementation and the modem-generation protocol it uses.
+2. Compare its modem-generation selection and GPRS/PDP definitions with the A205W kernel device tree. Treat the inspected legacy `libsamsung-ipc` revision as a protocol reference only, not as proof of compatibility.
 3. Verify message IDs, structures, lengths, endianness, CID constraints and asynchronous response correlation from matching source or trustworthy captures.
 4. Implement parsing and transaction tests offline first.
 5. Only then design an explicitly gated hardware test with exclusive modem ownership and rollback handling.
