@@ -1,0 +1,31 @@
+name: Transport Core validation
+
+on:
+  push:
+    branches:
+      - feature/transport-core-v1
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run complete test suite
+        run: make clean check all
+
+  alpine-aarch64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test with Alpine musl
+        uses: docker://alpine:3.24
+        with:
+          entrypoint: /bin/sh
+          args: -c "apk add --no-cache build-base python3 && make clean check all"
