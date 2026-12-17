@@ -11,6 +11,7 @@ int ktel_sim_service_init(struct ktel_sim_service *service,
     ktel_sim_state_init(&service->state);
     ktel_sim_identity_init(&service->identity);
     service->events = events;
+    service->locally_controlled = 0;
     return 0;
 }
 
@@ -24,6 +25,7 @@ int ktel_sim_service_set_status(struct ktel_sim_service *service,
                                     service->events);
     if (rc != 0)
         return rc;
+    service->locally_controlled = 1;
     if (status != KTEL_SIM_READY)
         return ktel_sim_identity_clear_evented(&service->identity,
                                                service->events);
@@ -80,4 +82,11 @@ const struct ktel_sim_identity *ktel_sim_service_identity(
     const struct ktel_sim_service *service)
 {
     return service ? &service->identity : NULL;
+}
+
+const char *ktel_sim_service_source(const struct ktel_sim_service *service)
+{
+    if (!service || !service->events)
+        return "unavailable";
+    return service->locally_controlled ? "local_control" : "offline";
 }
