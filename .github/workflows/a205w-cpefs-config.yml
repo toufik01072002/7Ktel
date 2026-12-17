@@ -20,7 +20,7 @@ jobs:
       - name: Install firmware inspection tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y lz4 e2fsprogs file binutils android-sdk-libsparse-utils
+          sudo apt-get install -y lz4 e2fsprogs file binutils android-sdk-libsparse-utils 7zip zip
 
       - name: Install pinned Samsung FUS downloader
         shell: bash
@@ -98,7 +98,16 @@ jobs:
                     mkdir -p "$zipdir"
                     unzip -l "$input" > "evidence/scans/$safe.zip-list.txt" || true
                     unzip -oq "$input" -d "$zipdir" || true
-                    find "$zipdir" -type f -print0 | while IFS= read -r -d '' inner; do
+                    debugdir="/tmp/$base-$safe-7zip-contents"
+                    mkdir -p "$debugdir"
+                    7zz l "$input" > "evidence/scans/$safe.7zip-list.txt" 2>&1 || true
+                    7zz x -y -o"$debugdir" "$input" > "evidence/scans/$safe.7zip-extract.txt" 2>&1 || true
+                    repaired="/tmp/$base-$safe.repaired.zip"
+                    zip -FF "$input" --out "$repaired" > "evidence/scans/$safe.zip-repair.txt" 2>&1 || true
+                    if [ -s "$repaired" ]; then
+                      7zz x -y -o"$debugdir/repaired" "$repaired" > "evidence/scans/$safe.repaired-extract.txt" 2>&1 || true
+                    fi
+                    find "$zipdir" "$debugdir" -type f -print0 | while IFS= read -r -d '' inner; do
                       inner_name="$(basename "$inner")"
                       inner_safe="$(printf '%s' "$inner_name" | tr -c 'A-Za-z0-9._-' '_')"
                       strings -a -n 6 "$inner" 2>/dev/null |
