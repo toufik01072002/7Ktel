@@ -36,3 +36,24 @@ JSON; consumers must validate response fields and API versions themselves.
 The daemon remains the only component that may eventually own modem transport
 interfaces. This library is a local API client, not a modem transport driver.
 All current daemon responses explicitly report hardware access as disabled.
+
+## Command-line client
+
+The `7ktelctl` executable uses the same client library and never accesses
+hardware directly. It sends one supported daemon command and prints the
+JSON response unchanged:
+
+```sh
+7ktelctl status
+7ktelctl sim-status
+7ktelctl sim-identity
+7ktelctl event-stats
+7ktelctl events-next
+7ktelctl --socket /run/7ktel/test.sock route-stats
+```
+
+The supported commands are `status`, `version`, `sim-status`,
+`sim-identity`, `event-stats`, `events-next`, `route-stats`, and
+`dispatch-stats`. The optional `--socket` argument selects an alternate
+absolute Unix socket path. A daemon/API error is returned as JSON; transport
+errors are reported on standard error with a nonzero exit status.
