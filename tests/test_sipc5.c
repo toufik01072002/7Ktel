@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 struct capture {
@@ -136,8 +137,8 @@ static void test_encoder_padding_and_extended(void)
     memset(payload, 0xA5, sizeof(payload));
     assert(ktel_sipc5_encode_frame(10, payload, 5, KTEL_SIPC5_ENCODE_PADDING,
                                    wire, 64, &wire_len) == 0);
-    assert(wire_len == 8 && wire[0] == 0xFC);
-    assert(wire[5] == 0 && wire[6] == 0 && wire[7] == 0);
+    assert(wire_len == 16 && wire[0] == 0xFC);
+    assert(wire[9] == 0 && wire[10] == 0 && wire[11] == 0 && wire[12] == 0 && wire[13] == 0 && wire[14] == 0 && wire[15] == 0);
     assert(ktel_sipc5_parse_header(wire, wire_len, &h) == 0);
     assert(h.frame_len == 9 && h.padded_len == 16);
     assert(ktel_sipc5_encode_frame(10, payload, 65530,
