@@ -42,6 +42,23 @@ static int safe_socket_path(const char *path)
     return 0;
 }
 
+static int send_all(int fd, const char *data, size_t length)
+{
+    size_t sent = 0;
+    while (sent < length) {
+        ssize_t n = send(fd, data + sent, length - sent, MSG_NOSIGNAL);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return -1;
+        }
+        if (n == 0)
+            return -1;
+        sent += (size_t)n;
+    }
+    return 0;
+}
+
 static void send_error(int fd, const char *error)
 {
     char response[160];
@@ -49,7 +66,7 @@ static void send_error(int fd, const char *error)
                      "{\"api_version\":\"%s\",\"error\":\"%s\","
                      "\"hardware_access\":false}\n", API_VERSION, error);
     if (n > 0 && (size_t)n < sizeof(response))
-        (void)send(fd, response, (size_t)n, MSG_NOSIGNAL);
+        (void)send_all(fd, response, (size_t)n);
 }
 
 static void reply(int fd, const char *request)
@@ -67,7 +84,7 @@ static void reply(int fd, const char *request)
     else
         send_error(fd, "unsupported_request");
     if (response)
-        (void)send(fd, response, strlen(response), MSG_NOSIGNAL);
+        (void)send_all(fd, response, strlen(response));
 }
 
 static int authorize_client(int fd)
