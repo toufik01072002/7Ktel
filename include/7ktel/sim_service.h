@@ -13,6 +13,7 @@ struct ktel_sim_service {
     struct ktel_sim_state state;
     struct ktel_sim_identity identity;
     struct ktel_event_bus *events;
+    int locally_controlled;
 };
 
 int ktel_sim_service_init(struct ktel_sim_service *service,
@@ -30,5 +31,6 @@ const struct ktel_sim_state *ktel_sim_service_state(
     const struct ktel_sim_service *service);
 const struct ktel_sim_identity *ktel_sim_service_identity(
     const struct ktel_sim_service *service);
+const char *ktel_sim_service_source(const struct ktel_sim_service *service);
 
 #endif
