@@ -44,16 +44,17 @@ $(CTL): src/7ktelctl.c src/client.c include/7ktel/client.h
 
 $(UI): src/7ktel-ui.c src/client.c include/7ktel/client.h
 	mkdir -p build
-	$(CC) $(CFLAGS) $(shell pkg-config --cflags sdl2 SDL2_ttf) src/7ktel-ui.c src/client.c -o $@ $(shell pkg-config --libs sdl2 SDL2_ttf)
+	$(CC) $(CFLAGS) $(shell pkg-config --cflags sdl2 SDL2_ttf) src/7ktel-ui.c src/client.c src/apn.c -o $@ $(shell pkg-config --libs sdl2 SDL2_ttf)
 
-$(CLIENT_LIB): src/client.c include/7ktel/client.h
+$(CLIENT_LIB): src/client.c src/apn.c include/7ktel/client.h include/7ktel/apn.h
 	mkdir -p build
 	$(CC) $(CFLAGS) -c src/client.c -o build/client.o
-	$(AR) rcs $@ build/client.o
+	$(CC) $(CFLAGS) -c src/apn.c -o build/apn-client.o
+	$(AR) rcs $@ build/client.o build/apn-client.o
 
-$(CLIENT_TEST): tests/test_client.c src/client.c include/7ktel/client.h
+$(CLIENT_TEST): tests/test_client.c src/client.c src/apn.c include/7ktel/client.h include/7ktel/apn.h
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_client.c src/client.c -o $@
+	$(CC) $(CFLAGS) tests/test_client.c src/client.c src/apn.c -o $@
 
 $(SIPC5_TEST): tests/test_sipc5.c src/sipc5.c src/sipc5_encode.c include/7ktel/sipc5.h
 	mkdir -p build

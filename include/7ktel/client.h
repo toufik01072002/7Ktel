@@ -2,6 +2,7 @@
 #define SEVENKTEL_CLIENT_H
 
 #include <stddef.h>
+#include "7ktel/apn.h"
 
 #define KTEL_CLIENT_SOCKET_DEFAULT "/run/7ktel/modemd.sock"
 #define KTEL_CLIENT_RESPONSE_MAX 4096u
@@ -22,3 +23,7 @@ int ktel_client_request(const char *socket_path,
                         size_t response_capacity);
 
 #endif
+
+int ktel_client_apn_save(const char *socket_path,
+                         const struct ktel_apn_profile *profile,
+                         char *response, size_t response_capacity);

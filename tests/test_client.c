@@ -68,6 +68,21 @@ int main(void)
     assert(ktel_client_request("relative.sock", "status", response,
                                sizeof(response)) == -ENAMETOOLONG);
     assert(ktel_client_request(path, "status", response, 1u) == -EINVAL);
+    {
+        struct ktel_apn_profile profile = {0};
+        strcpy(profile.name, "Test profile");
+        strcpy(profile.apn, "internet.example");
+        profile.auth = KTEL_APN_AUTH_PAP;
+        strcpy(profile.username, "user");
+        strcpy(profile.password, "secret");
+        assert(ktel_client_apn_save(path, &profile, response,
+                                    sizeof(response)) == -EINVAL);
+        strcpy(profile.name, "bad\\nname");
+        assert(ktel_client_apn_save(path, &profile, response,
+                                    sizeof(response)) == -EINVAL);
+        ktel_apn_profile_clear_secrets(&profile);
+    }
+
 
     assert(waitpid(child, &status, 0) == child);
     assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
