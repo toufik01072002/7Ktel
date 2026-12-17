@@ -46,6 +46,14 @@ data = request(b"7KTEL/1 apn-status\n")
 assert '"profile_state":"absent"' in data, data
 assert '"configured":false' in data, data
 assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 data-control-status\n")
+assert '"state":"unavailable"' in data, data
+assert '"backend_available":false' in data, data
+assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 data-enable\n")
+assert '"error":"data_backend_unavailable"' in data, data
+data = request(b"7KTEL/1 data-disable\n")
+assert '"error":"data_backend_unavailable"' in data, data
 secret = b"test-only-password"
 payload = (b"7KTEL/1 apn-save\n"
            b"Test operator\n"
