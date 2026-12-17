@@ -14,7 +14,8 @@
 #include <unistd.h>
 #include "7ktel/router.h"
 #include "7ktel/dispatch.h"
-#include "7ktel/sim.h"\n#include "7ktel/event.h"
+#include "7ktel/sim.h"
+#include "7ktel/event.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -78,7 +79,8 @@ static void reply(int fd, const char *request, const struct ktel_router *router,
     char route_stats[512];
     char dispatch_stats[768];
     char sim_status[256];
-    char sim_identity[256];\n    char event_stats[256];\n    const struct ktel_event_bus *events;
+    char sim_identity[256];
+    char event_stats[256];
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
