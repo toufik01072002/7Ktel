@@ -84,7 +84,7 @@ Never probe IPC endpoints by opening them. Never issue modem power, reset,
 boot, firmware, crash, or dump operations. A userspace lock file cannot
 prevent unrelated privileged processes from opening a character device.
 
-## Current implementation status
+## External library compatibility\n\nThe upstream [libsamsung-ipc compatibility audit](LIBSAMSUNG-IPC-A205W-COMPATIBILITY.md) found no registered A20/SM-A205W or s327ap device profile in the inspected upstream device table. Its generic GPRS helpers are not sufficient evidence for the A205W PDP command dialect and must not be transmitted as-is.\n\n## Current implementation status
 
 - Kernel device-tree topology and misc I/O lifecycle: source-inspected.
 - Independent daemon API and touchscreen control UI: implemented.
