@@ -161,3 +161,17 @@ The exact `A20_CAN_SINGLE.pit` table has now been extracted from the CSC package
 - FOTA filename: empty
 
 This proves the partition's location and size in the target PIT, but the CP/CSC package inventory does not provide a CPEFS image to extract. Do not treat the PIT entry as the CPEFS contents and do not read or write the live partition as part of this offline audit. The next investigation is limited to recovering the exact modem-debug configuration archive and determining whether it contains a usable `cp.xml`; if not, a read-only, user-authorized acquisition path for the device's existing CPEFS contents must be designed separately.
+
+
+### CP debug archive extraction result — run 50186965892
+
+The corrected inspection workflow now installs and invokes 7-Zip successfully. It identifies the decoded `modem_debug.bin.lz4` payload as a ZIP archive with trailing data and extracts its two entries:
+
+- `const.bin` (4,928,496 bytes)
+- `trace.bin` (9,533,192 bytes)
+
+The extracted strings independently identify `SM-A205W`, `A205W.001`, and `S327AP_A205`, but neither extracted binary contains a recoverable `cp.xml`, `ModemIntfType`, or IO-channel selection marker. The ZIP warning reports 2,007,347 bytes after the archive end; this tail is not evidence of a CPEFS image or configuration and has not been treated as one.
+
+The run therefore closes the tooling failure from the previous attempt: archive extraction now works, but the exact transport configuration is still absent from the available CP/CSC package. The artifact contains only inspection evidence, not the device's live CPEFS partition. Do not guess the channel enum or enable transmission. A read-only, explicitly authorized acquisition of the existing CPEFS contents remains the evidence needed to identify the selected transport.
+
+Evidence: [GitHub Actions run 50186965892](https://github.com/toufik01072002/7Ktel/actions/runs/50186965892), artifact `exact-a205w-cpefs-config-evidence`.
