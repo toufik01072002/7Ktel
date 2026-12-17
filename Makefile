@@ -16,6 +16,7 @@ SIM_TEST = build/test-sim
 SIM_SERVICE_TEST = build/test-sim-service
 EVENT_TEST = build/test-event
 CLIENT_TEST = build/test-client
+SIPC5_RX_TEST = build/test-sipc5-rx
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -66,9 +67,14 @@ $(SIM_SERVICE_TEST): tests/test_sim_service.c src/sim_service.c src/sim.c src/ev
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_sim_service.c src/sim_service.c src/sim.c src/event.c -o $@
 
-check: all $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST)
+$(SIPC5_RX_TEST): tests/test_sipc5_rx.c src/sipc5_rx.c src/sipc5.c src/router.c include/7ktel/sipc5_rx.h include/7ktel/sipc5.h include/7ktel/router.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_sipc5_rx.c src/sipc5_rx.c src/sipc5.c src/router.c -o $@
+
+check: all $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
+	./$(SIPC5_RX_TEST)
 	./$(ROUTER_TEST)
 	./$(DISPATCH_TEST)
 	./$(SIM_TEST)
