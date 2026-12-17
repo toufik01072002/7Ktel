@@ -21,6 +21,9 @@ jobs:
       - name: Checkout 7Ktel
         uses: actions/checkout@v4
 
+      - name: Mark exact firmware extraction handoff
+        run: echo "Exact SM-A205W Android 11 firmware extraction is chained after this audit."
+
       - name: Install ARM disassemblers
         run: |
           sudo apt-get update
