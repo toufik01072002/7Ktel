@@ -66,7 +66,7 @@ static void network(char *name,char *state,char *carrier,char *rx,char *tx) {
             sysread(p,flags_text,sizeof(flags_text),"");
             if(flags_text[0]) {
                 flags=strtoul(flags_text,&end,0);
-                if(end && end!=flags_text && *end=='\\0') {
+                if(end && end!=flags_text && *end=='\0') {
                     if(!(flags&0x1UL)) snprintf(state,32,"DOWN");
                     else if((flags&0x10000UL) || strcmp(carrier,"1")==0)
                         snprintf(state,32,"UP / lien actif");

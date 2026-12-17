@@ -38,7 +38,7 @@ static int read_flags(const char *path, unsigned long *value)
     if (rc != 0) return rc;
     errno = 0;
     parsed = strtoul(text, &end, 0);
-    if (errno || end == text || *end != '\\0') return -EINVAL;
+    if (errno || end == text || *end != '\0') return -EINVAL;
     *value = parsed;
     return 0;
 }
