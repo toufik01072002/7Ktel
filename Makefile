@@ -38,9 +38,9 @@ $(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_serv
 	mkdir -p build
 	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c src/apn.c src/apn_store.c -o $@
 
-$(CTL): src/7ktelctl.c src/client.c include/7ktel/client.h
+$(CTL): src/7ktelctl.c src/client.c src/apn.c include/7ktel/client.h include/7ktel/apn.h
 	mkdir -p build
-	$(CC) $(CFLAGS) src/7ktelctl.c src/client.c -o $@
+	$(CC) $(CFLAGS) src/7ktelctl.c src/client.c src/apn.c -o $@
 
 $(UI): src/7ktel-ui.c src/client.c include/7ktel/client.h
 	mkdir -p build
