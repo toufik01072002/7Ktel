@@ -1,0 +1,130 @@
+name: Extract exact SM-A205W Android 11 RIL
+
+on:
+  push:
+    branches:
+      - feature/transport-core-v1
+    paths:
+      - .github/workflows/a205w-exact-firmware-ril.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout 7Ktel
+        uses: actions/checkout@v4
+
+      - name: Install image extraction tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lz4 e2fsprogs android-sdk-libsparse-utils
+
+      - name: Install pinned Samsung FUS downloader
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            https://github.com/topjohnwu/samloader-rs/releases/download/3.0.0/samloader-v3.0.0-linux-x86_64.zip \
+            -o /tmp/samloader.zip
+          unzip -q /tmp/samloader.zip -d /tmp/samloader
+          sudo install -m 0755 "$(find /tmp/samloader -type f -name samloader | head -n1)" /usr/local/bin/samloader
+          samloader --version
+
+      - name: Resolve exact SM-A205W firmware from Samsung FUS
+        id: firmware
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ril-audit firmware
+          samloader check-update -m SM-A205W -r SOL --all | tee ril-audit/fus-history.txt
+          VERSION="$(grep -E '^A205WVLSCCWD1/' ril-audit/fus-history.txt | head -n1 || true)"
+          if [ -z "$VERSION" ]; then
+            echo "Exact A205WVLSCCWD1 version was not returned in the SOL FUS history."
+            echo "Available A205W SOL versions:"
+            cat ril-audit/fus-history.txt
+            exit 2
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          printf 'Resolved exact firmware: %s\n' "$VERSION" | tee ril-audit/resolved-version.txt
+
+      - name: Download only the AP component
+        shell: bash
+        env:
+          FIRMWARE_VERSION: ${{ steps.firmware.outputs.version }}
+        run: |
+          set -euo pipefail
+          samloader download -m SM-A205W -r SOL \
+            --version "$FIRMWARE_VERSION" \
+            --select ap --threads 8 --out-dir firmware
+          find firmware -maxdepth 1 -type f -printf '%f %s bytes\n' | tee ril-audit/ap-files.txt
+
+      - name: Extract vendor RIL from exact AP firmware
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ril-audit/extracted
+          AP_TAR="$(find firmware -maxdepth 1 -type f -name 'AP_*.tar.md5' | head -n1)"
+          test -n "$AP_TAR"
+          tar -tf "$AP_TAR" | tee ril-audit/ap-contents.txt
+          VENDOR_MEMBER="$(grep -E '(^|/)vendor\.img(\.lz4)?$' ril-audit/ap-contents.txt | head -n1 || true)"
+          if [ -z "$VENDOR_MEMBER" ]; then
+            echo "No standalone vendor.img found in AP package."
+            echo "Possible dynamic-partition images:"
+            grep -Ei 'super\.img|vendor' ril-audit/ap-contents.txt || true
+            exit 3
+          fi
+          echo "Vendor member: $VENDOR_MEMBER" | tee ril-audit/vendor-member.txt
+          tar -xOf "$AP_TAR" "$VENDOR_MEMBER" > /tmp/vendor.img.payload
+          if [[ "$VENDOR_MEMBER" == *.lz4 ]]; then
+            lz4 -d /tmp/vendor.img.payload /tmp/vendor.img
+          else
+            cp /tmp/vendor.img.payload /tmp/vendor.img
+          fi
+          file /tmp/vendor.img | tee ril-audit/vendor-image-type.txt
+          if file /tmp/vendor.img | grep -qi 'Android sparse image'; then
+            simg2img /tmp/vendor.img /tmp/vendor.raw.img
+            IMAGE=/tmp/vendor.raw.img
+          else
+            IMAGE=/tmp/vendor.img
+          fi
+          debugfs -R "dump /lib64/libsec-ril.so ril-audit/extracted/libsec-ril.so" "$IMAGE" 2>&1 | tee ril-audit/extract-lib64.log
+          debugfs -R "dump /lib/libsec-ril.so ril-audit/extracted/libsec-ril32.so" "$IMAGE" 2>&1 | tee ril-audit/extract-lib32.log || true
+          for f in \
+            /etc/init/init.vendor.rilchip.rc \
+            /etc/init/init.vendor.rilcommon.rc \
+            /etc/init/init.baseband.rc \
+            /build.prop; do
+            name="$(basename "$f")"
+            debugfs -R "dump $f ril-audit/extracted/$name" "$IMAGE" 2>&1 || true
+          done
+          sha256sum ril-audit/extracted/* 2>/dev/null | tee ril-audit/extracted-sha256.txt
+          file ril-audit/extracted/* 2>/dev/null | tee ril-audit/extracted-file-types.txt
+
+      - name: Analyze exact A205W RIL
+        shell: bash
+        run: |
+          set -euo pipefail
+          for binary in ril-audit/extracted/libsec-ril.so ril-audit/extracted/libsec-ril32.so; do
+            [ -f "$binary" ] || continue
+            {
+              echo "## $binary"
+              file "$binary"
+              readelf -h "$binary"
+              readelf -Ws "$binary" | c++filt | grep -Ei 'DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|SetMobileDataSetting|ActivatePdpContext|IpcTxSetMobileDataSetting|CreateIoChannel|SockMHIIoChannel|SockPhonetIoChannel|DevIoctlIoChannel' || true
+              strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetAllowData|InitialAttachApn|SockMHI|SockPhonet|DevIoctl|umts_ipc|rmnet|pdpContextTable|SIPC|PHONET' | sort -u || true
+            } | tee -a ril-audit/exact-a205w-ril-symbols.txt
+          done
+
+      - name: Upload exact A205W RIL evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-a205w-android11-ril
+          path: ril-audit/
+          if-no-files-found: warn
+          retention-days: 30
