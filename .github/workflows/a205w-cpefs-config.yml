@@ -20,7 +20,7 @@ jobs:
       - name: Install firmware inspection tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y lz4 e2fsprogs file binutils
+          sudo apt-get install -y lz4 e2fsprogs file binutils android-sdk-libsparse-utils
 
       - name: Install pinned Samsung FUS downloader
         shell: bash
@@ -85,6 +85,32 @@ jobs:
                     if lz4 -q -d "$raw" "$output"; then input="$output"; fi
                   fi
                   file "$input" | tee -a evidence/image-types.txt
+                  if file "$input" | grep -qi 'Android sparse image'; then
+                    sparse_raw="\${raw%.payload}.raw.img"
+                    simg2img "$input" "$sparse_raw"
+                    input="$sparse_raw"
+                    file "$input" | tee -a evidence/image-types.txt
+                  fi
+                  if file "$input" | grep -qi 'Zip archive data'; then
+                    zipdir="/tmp/\${base}_\${safe}_contents"
+                    mkdir -p "$zipdir"
+                    unzip -l "$input" > "evidence/scans/$safe.zip-list.txt" || true
+                    unzip -oq "$input" -d "$zipdir" || true
+                    find "$zipdir" -type f -print0 | while IFS= read -r -d '' inner; do
+                      inner_name="$(basename "$inner")"
+                      inner_safe="$(printf '%s' "$inner_name" | tr -c 'A-Za-z0-9._-' '_')"
+                      strings -a -n 6 "$inner" 2>/dev/null |
+                        grep -iE -C 2 'cp\.xml|ModemIntfType|cpefs|umts_ipc0|s327ap|13500000\.dwmmc0' |
+                        head -n 200 > "evidence/scans/$safe.$inner_safe.strings.txt" || true
+                      if [ -s "evidence/scans/$safe.$inner_safe.strings.txt" ]; then
+                        echo "Candidate modem-debug config strings in $inner_name" |
+                          tee -a evidence/candidates.txt
+                      fi
+                      if [ "$inner_name" = "cp.xml" ]; then
+                        cp "$inner" evidence/extracted/cp.xml
+                      fi
+                    done
+                  fi
                   strings -a -n 6 "$input" 2>/dev/null |
                     grep -iE -C 2 'cp\.xml|ModemIntfType|cpefs|umts_ipc0|s327ap|13500000\.dwmmc0' |
                     head -n 300 > "evidence/scans/$safe.strings.txt" || true
@@ -93,9 +119,9 @@ jobs:
                   fi
                   if file "$input" | grep -qi 'ext[234] filesystem'; then
                     debugfs -R 'ls -l /' "$input" > "evidence/scans/$safe.root-list.txt" 2>&1 || true
-                    if grep -qi 'cp.xml' "evidence/scans/$safe.root-list.txt"; then
-                      debugfs -R 'dump /cp.xml evidence/extracted/cp.xml' "$input" 2>&1 |
-                        tee -a evidence/extract-cp-xml.log || true
+                    debugfs -R 'find / -name cp.xml' "$input" > "evidence/scans/$safe.cp-xml-find.txt" 2>&1 || true
+                    if grep -qi 'cp.xml' "evidence/scans/$safe.cp-xml-find.txt"; then
+                      echo "cp.xml candidate found in $member" | tee -a evidence/candidates.txt
                     fi
                   fi
                   rm -f "$raw" "$input"
