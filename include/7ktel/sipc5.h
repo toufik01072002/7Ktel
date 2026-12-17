@@ -35,6 +35,16 @@ int ktel_sipc5_encode_frame(uint8_t channel, const uint8_t *payload,
                             uint8_t *out, size_t out_capacity,
                             size_t *out_len);
 
+/*
+ * Encodes a logical message as SIPC5 multi-frame fragments with one 7-bit ID.
+ * Each fragment uses a 5-byte header; MORE is set on every non-final fragment.
+ * The concatenated wire stream is written to out. Only PADDING is supported.
+ */
+int ktel_sipc5_encode_multi_message(uint8_t channel, uint8_t multi_id,
+                                    const uint8_t *payload, size_t payload_len,
+                                    unsigned int options, uint8_t *out,
+                                    size_t out_capacity, size_t *out_len);
+
 /* Parses metadata only; it never performs I/O. Returns 0 or a negative errno. */
 int ktel_sipc5_parse_header(const uint8_t *data, size_t available,
                             struct ktel_sipc5_header *out);
