@@ -2,6 +2,7 @@
 #include <SDL_ttf.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include "7ktel/client.h"
 
 enum page { HOME, DATA, SIM, SETTINGS };
