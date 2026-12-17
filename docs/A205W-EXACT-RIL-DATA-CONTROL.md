@@ -175,3 +175,20 @@ The extracted strings independently identify `SM-A205W`, `A205W.001`, and `S327A
 The run therefore closes the tooling failure from the previous attempt: archive extraction now works, but the exact transport configuration is still absent from the available CP/CSC package. The artifact contains only inspection evidence, not the device's live CPEFS partition. Do not guess the channel enum or enable transmission. A read-only, explicitly authorized acquisition of the existing CPEFS contents remains the evidence needed to identify the selected transport.
 
 Evidence: [GitHub Actions run 50186965892](https://github.com/toufik01072002/7Ktel/actions/runs/50186965892), artifact `exact-a205w-cpefs-config-evidence`.
+
+
+## Kernel-side S327AP transport evidence from Eureka R24U
+
+A separate source audit of the user's Eureka kernel branch `R24U` found the matching Universal7885/S327AP platform data at `arch/arm64/boot/dts/exynos/dtb/modem-s327ap-sipc-pdata.dtsi`:
+
+- Modem platform name: `s327ap`; modem type: `SEC_SS310AP`.
+- IPC version: `50` (SIPC 5.0).
+- Link type/name: `LINKDEV_SHMEM` / `shmem`.
+- Link attributes: `0x7C9`, including `SBD_IPC`.
+- FMT endpoints: `umts_ipc0` ID 235 and `umts_ipc1` ID 236, both `IPC_FMT`, `IODEV_MISC`, shared-memory link, SIPC5 + SBD-IPC attributes.
+- RFS endpoint: `umts_rfs0` ID 245.
+- Packet-data netdevs: `rmnet0` through `rmnet7`, IDs 10 through 17, with `IODEV_NET` and SBD-IPC/no-link-header attributes.
+
+Source: [Eureka-Kernel R24U modem-s327ap-sipc-pdata.dtsi](https://github.com/toufik01072002/Eureka-Kernel/blob/R24U/arch/arm64/boot/dts/exynos/dtb/modem-s327ap-sipc-pdata.dtsi).
+
+This materially narrows the kernel-side transport: the R24U platform description is SIPC5 over shared memory with SBD-IPC, not a generic serial AT modem. It supports investigating the kernel's SBD-IPC queues and the `umts_ipc0` misc endpoint as the RIL FMT path. However, this DTS is platform source, not a dump of the exact live A205W DTB, and it does not resolve the RIL's CPEFS-selected `ModemIntfType` or prove which userspace `IoChannel` implementation is instantiated. No production write path is enabled by this finding.
