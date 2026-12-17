@@ -67,6 +67,7 @@ assert '"technology":"unknown"' in data, data
 assert '"session":"unknown"' in data, data
 assert '"interface_state":"unknown"' in data, data
 assert '"radio_source":"offline"' in data, data
+assert '"interface_source":"unavailable"' in data or '"interface_source":"sysfs"' in data, data
 assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 status\n")
 assert '"api_version":"1"' in data, data

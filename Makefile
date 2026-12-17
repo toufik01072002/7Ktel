@@ -26,6 +26,7 @@ TRANSPORT_TEST = build/test-transport
 APN_TEST = build/test-apn
 APN_STORE_TEST = build/test-apn-store
 DATA_STATE_TEST = build/test-data-state
+NET_COLLECTOR_TEST = build/test-net-collector
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -35,9 +36,9 @@ $(TARGET): src/7ktel.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $< -o $@
 
-$(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c src/apn.c src/apn_store.c include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h include/7ktel/sim_service.h include/7ktel/apn.h include/7ktel/apn_store.h
+$(MODEMD): src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c src/apn.c src/apn_store.c src/net_collector.c include/7ktel/net_collector.h include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h include/7ktel/sim_service.h include/7ktel/apn.h include/7ktel/apn_store.h
 	mkdir -p build
-	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c src/apn.c src/apn_store.c src/data_state.c -o $@
+	$(CC) $(CFLAGS) src/7ktel-modemd.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/event.c src/apn.c src/apn_store.c src/data_state.c src/net_collector.c -o $@
 
 $(CTL): src/7ktelctl.c src/client.c src/apn.c include/7ktel/client.h include/7ktel/apn.h
 	mkdir -p build
@@ -117,7 +118,11 @@ $(DATA_STATE_TEST): tests/test_data_state.c src/data_state.c include/7ktel/data_
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_data_state.c src/data_state.c -o $@
 
-check: all $(DATA_STATE_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST)
+$(NET_COLLECTOR_TEST): tests/test_net_collector.c src/net_collector.c src/data_state.c include/7ktel/net_collector.h include/7ktel/data_state.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_net_collector.c src/net_collector.c src/data_state.c -o $@
+
+check: all $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(SIPC5_RX_TEST)
@@ -135,6 +140,7 @@ check: all $(DATA_STATE_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(
 	./$(APN_TEST)
 	./$(APN_STORE_TEST)
 	./$(DATA_STATE_TEST)
+	./$(NET_COLLECTOR_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all

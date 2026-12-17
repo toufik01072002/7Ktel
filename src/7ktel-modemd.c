@@ -21,6 +21,7 @@
 #include "7ktel/apn.h"
 #include "7ktel/apn_store.h"
 #include "7ktel/data_state.h"
+#include "7ktel/net_collector.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -162,11 +163,12 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         }
     }
     else if (strcmp(request, "7KTEL/1 data-status") == 0) {
+        int collect_rc = ktel_net_collect("/sys/class/net", &mobile_data);
         int n = snprintf(data_status, sizeof(data_status),
             "{\"api_version\":\"1\",\"registration\":\"%s\",\"technology\":\"%s\","
             "\"session\":\"%s\",\"interface_state\":\"%s\",\"interface\":\"%s\","
             "\"rx_bytes\":%llu,\"tx_bytes\":%llu,\"sequence\":%llu,"
-            "\"radio_source\":\"offline\",\"interface_source\":\"offline\",\"hardware_access\":false}\n",
+            "\"radio_source\":\"offline\",\"interface_source\":\"%s\",\"hardware_access\":false}\n",
             ktel_registration_name(mobile_data.registration),
             ktel_radio_technology_name(mobile_data.technology),
             ktel_data_session_name(mobile_data.session),
@@ -174,7 +176,8 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             mobile_data.interface_name,
             (unsigned long long)mobile_data.rx_bytes,
             (unsigned long long)mobile_data.tx_bytes,
-            (unsigned long long)mobile_data.sequence);
+            (unsigned long long)mobile_data.sequence,
+            collect_rc == 0 ? "sysfs" : "unavailable");
         if (n > 0 && (size_t)n < sizeof(data_status))
             response = data_status;
         else
