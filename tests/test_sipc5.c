@@ -160,8 +160,74 @@ static void test_encoder_errors(void)
     assert(ktel_sipc5_encode_frame(1, NULL, 0, 0x80, out, sizeof(out), &out_len) == -EINVAL);
 }
 
+
+struct large_capture {
+    unsigned int count;
+    uint8_t channel;
+    const uint8_t *expected;
+    size_t expected_len;
+};
+
+static int capture_large(uint8_t channel, const uint8_t *data,
+                         size_t len, void *userdata)
+{
+    struct large_capture *c = userdata;
+    assert(channel == c->channel);
+    assert(len == c->expected_len);
+    assert(memcmp(data, c->expected, len) == 0);
+    c->count++;
+    return 0;
+}
+
+static void test_multi_encoder_roundtrip(void)
+{
+    const size_t payload_len = 70000;
+    const size_t wire_capacity = 71000;
+    uint8_t *payload = malloc(payload_len);
+    uint8_t *wire = malloc(wire_capacity);
+    size_t wire_len = 0;
+    size_t offset = 0;
+    struct ktel_sipc5_decoder *d = ktel_sipc5_decoder_create();
+    struct large_capture c = {0};
+    assert(payload && wire && d);
+    for (size_t i = 0; i < payload_len; ++i)
+        payload[i] = (uint8_t)(i * 17u);
+    c.channel = 10;
+    c.expected = payload;
+    c.expected_len = payload_len;
+    assert(ktel_sipc5_encode_multi_message(c.channel, 37, payload,
+              payload_len, KTEL_SIPC5_ENCODE_PADDING,
+              wire, wire_capacity, &wire_len) == 0);
+    while (offset < wire_len) {
+        size_t chunk = wire_len - offset;
+        if (chunk > 32768) chunk = 32768;
+        assert(ktel_sipc5_decoder_feed(d, wire + offset, chunk,
+                                       capture_large, &c) == (int)chunk);
+        offset += chunk;
+    }
+    assert(c.count == 1);
+    ktel_sipc5_decoder_destroy(d);
+    free(wire);
+    free(payload);
+}
+
+static void test_multi_encoder_validation(void)
+{
+    uint8_t out[32];
+    size_t out_len = 123;
+    const uint8_t data[] = {'x'};
+    assert(ktel_sipc5_encode_multi_message(1, 128, data, sizeof(data), 0,
+                                           out, sizeof(out), &out_len) == -EINVAL);
+    assert(ktel_sipc5_encode_multi_message(1, 1, data, sizeof(data), 0x02,
+                                           out, sizeof(out), &out_len) == -EINVAL);
+    assert(ktel_sipc5_encode_multi_message(1, 1, data, sizeof(data), 0,
+                                           out, 4, &out_len) == -ENOSPC);
+}
+
 int main(void)
 {
+    test_multi_encoder_roundtrip();
+    test_multi_encoder_validation();
     test_encoder_basic_and_roundtrip();
     test_encoder_padding_and_extended();
     test_encoder_errors();
