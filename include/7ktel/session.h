@@ -5,6 +5,7 @@
 #include "7ktel/link.h"
 #include "7ktel/sipc5_rx.h"
 #include "7ktel/tx_pump.h"
+#include "7ktel/sipc5.h"
 struct ktel_session;
 /* Borrows the link and receiver; performs no device I/O. */
 struct ktel_session_stats {
@@ -23,5 +24,10 @@ int ktel_session_feed(struct ktel_session *session, const uint8_t *data, size_t 
 /* Sends an already-encoded frame only while the link is UP. */
 int ktel_session_send(struct ktel_session *session, struct ktel_tx_pump *tx,
                       const uint8_t *frame, size_t len);
+/* Encodes and sends one logical SIPC5 message while the link is UP. */
+int ktel_session_send_message(struct ktel_session *session,
+                              struct ktel_tx_pump *tx, uint8_t channel,
+                              uint8_t multi_id, const uint8_t *payload,
+                              size_t payload_len, unsigned int options);
 int ktel_session_get_stats(const struct ktel_session *session, struct ktel_session_stats *out);
 #endif
