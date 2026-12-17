@@ -11,7 +11,7 @@ int ktel_sim_service_init(struct ktel_sim_service *service,
     ktel_sim_state_init(&service->state);
     ktel_sim_identity_init(&service->identity);
     service->events = events;
-    service->locally_controlled = 0;
+    service->source = KTEL_SIM_SOURCE_OFFLINE;
     return 0;
 }
 
@@ -25,7 +25,7 @@ int ktel_sim_service_set_status(struct ktel_sim_service *service,
                                     service->events);
     if (rc != 0)
         return rc;
-    service->locally_controlled = 1;
+    service->source = KTEL_SIM_SOURCE_LOCAL_CONTROL;
     if (status != KTEL_SIM_READY)
         return ktel_sim_identity_clear_evented(&service->identity,
                                                service->events);
@@ -84,9 +84,71 @@ const struct ktel_sim_identity *ktel_sim_service_identity(
     return service ? &service->identity : NULL;
 }
 
+int ktel_sim_service_apply_backend_snapshot(
+    struct ktel_sim_service *service,
+    const struct ktel_sim_snapshot *snapshot)
+{
+    int rc;
+
+    if (!service || !service->events || !snapshot)
+        return -EINVAL;
+    if (snapshot->status < KTEL_SIM_UNKNOWN ||
+        snapshot->status >= KTEL_SIM_STATUS_COUNT)
+        return -EINVAL;
+    if (snapshot->status == KTEL_SIM_READY) {
+        if (snapshot->authentication < KTEL_SIM_AUTH_UNKNOWN ||
+            snapshot->authentication >= KTEL_SIM_AUTH_COUNT)
+            return -EINVAL;
+    } else if ((snapshot->iccid && snapshot->iccid[0] != '\0') ||
+               (snapshot->imsi && snapshot->imsi[0] != '\0') ||
+               snapshot->authentication != KTEL_SIM_AUTH_UNKNOWN) {
+        return -EINVAL;
+    }
+
+    rc = ktel_sim_state_set_evented(&service->state, snapshot->status,
+                                    service->events);
+    if (rc != 0)
+        return rc;
+
+    rc = ktel_sim_identity_clear_evented(&service->identity, service->events);
+    if (rc != 0)
+        return rc;
+
+    if (snapshot->status == KTEL_SIM_READY) {
+        if (snapshot->iccid && snapshot->iccid[0] != '\0') {
+            rc = ktel_sim_identity_set_iccid_evented(
+                &service->identity, snapshot->iccid, service->events);
+            if (rc != 0)
+                return rc;
+        }
+        if (snapshot->imsi && snapshot->imsi[0] != '\0') {
+            rc = ktel_sim_identity_set_imsi_evented(
+                &service->identity, snapshot->imsi, service->events);
+            if (rc != 0)
+                return rc;
+        }
+        rc = ktel_sim_identity_set_authentication_evented(
+            &service->identity, snapshot->authentication, service->events);
+        if (rc != 0)
+            return rc;
+    }
+
+    service->source = KTEL_SIM_SOURCE_BACKEND;
+    return 0;
+}
+
 const char *ktel_sim_service_source(const struct ktel_sim_service *service)
 {
     if (!service || !service->events)
         return "unavailable";
-    return service->locally_controlled ? "local_control" : "offline";
+    switch (service->source) {
+    case KTEL_SIM_SOURCE_OFFLINE:
+        return "offline";
+    case KTEL_SIM_SOURCE_LOCAL_CONTROL:
+        return "local_control";
+    case KTEL_SIM_SOURCE_BACKEND:
+        return "backend";
+    default:
+        return "unavailable";
+    }
 }
