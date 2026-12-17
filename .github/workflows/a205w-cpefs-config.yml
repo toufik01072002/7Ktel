@@ -77,22 +77,24 @@ jobs:
               case "$leaf" in
                 *modem*|*cpefs*|*cpfs*|*efs*|*.img|*.img.lz4|*.bin|*.bin.lz4)
                   safe="$(printf '%s' "$leaf" | tr -c 'A-Za-z0-9._-' '_')"
-                  raw="/tmp/${base}_${safe}.payload"
+                  raw="/tmp/$base-$safe.payload"
                   tar -xOf "$package" "$member" > "$raw"
                   input="$raw"
                   if [[ "$member" == *.lz4 ]]; then
-                    output="${raw%.payload}.decoded"
+                    output="$raw.decoded"
                     if lz4 -q -d "$raw" "$output"; then input="$output"; fi
                   fi
                   file "$input" | tee -a evidence/image-types.txt
+
                   if file "$input" | grep -qi 'Android sparse image'; then
-                    sparse_raw="\${raw%.payload}.raw.img"
+                    sparse_raw="$raw.raw.img"
                     simg2img "$input" "$sparse_raw"
                     input="$sparse_raw"
                     file "$input" | tee -a evidence/image-types.txt
                   fi
+
                   if file "$input" | grep -qi 'Zip archive data'; then
-                    zipdir="/tmp/\${base}_\${safe}_contents"
+                    zipdir="/tmp/$base-$safe-contents"
                     mkdir -p "$zipdir"
                     unzip -l "$input" > "evidence/scans/$safe.zip-list.txt" || true
                     unzip -oq "$input" -d "$zipdir" || true
@@ -100,7 +102,7 @@ jobs:
                       inner_name="$(basename "$inner")"
                       inner_safe="$(printf '%s' "$inner_name" | tr -c 'A-Za-z0-9._-' '_')"
                       strings -a -n 6 "$inner" 2>/dev/null |
-                        grep -iE -C 2 'cp\.xml|ModemIntfType|cpefs|umts_ipc0|s327ap|13500000\.dwmmc0' |
+                        grep -iE -C 2 'cp[.]xml|ModemIntfType|cpefs|umts_ipc0|s327ap|13500000[.]dwmmc0' |
                         head -n 200 > "evidence/scans/$safe.$inner_safe.strings.txt" || true
                       if [ -s "evidence/scans/$safe.$inner_safe.strings.txt" ]; then
                         echo "Candidate modem-debug config strings in $inner_name" |
@@ -111,12 +113,14 @@ jobs:
                       fi
                     done
                   fi
+
                   strings -a -n 6 "$input" 2>/dev/null |
-                    grep -iE -C 2 'cp\.xml|ModemIntfType|cpefs|umts_ipc0|s327ap|13500000\.dwmmc0' |
+                    grep -iE -C 2 'cp[.]xml|ModemIntfType|cpefs|umts_ipc0|s327ap|13500000[.]dwmmc0' |
                     head -n 300 > "evidence/scans/$safe.strings.txt" || true
                   if [ -s "evidence/scans/$safe.strings.txt" ]; then
                     echo "Candidate config strings in $member" | tee -a evidence/candidates.txt
                   fi
+
                   if file "$input" | grep -qi 'ext[234] filesystem'; then
                     debugfs -R 'ls -l /' "$input" > "evidence/scans/$safe.root-list.txt" 2>&1 || true
                     debugfs -R 'find / -name cp.xml' "$input" > "evidence/scans/$safe.cp-xml-find.txt" 2>&1 || true
@@ -132,16 +136,7 @@ jobs:
 
           CSC_PACKAGE="$(find firmware -maxdepth 1 -type f -name 'CSC_*.tar.md5' | head -n1)"
           if [ -n "$CSC_PACKAGE" ]; then
-            PIT_MEMBER="$(tar -tf "$CSC_PACKAGE" | grep -E '(^|/)A20_CAN_SINGLE\\.pit$|\\.pit
-      - name: Upload CP and CSC configuration evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: exact-a205w-cpefs-config-evidence
-          path: evidence/
-          if-no-files-found: warn
-          retention-days: 30
- | head -n1 || true)"
+            PIT_MEMBER="$(tar -tf "$CSC_PACKAGE" | grep -E '(^|/)A20_CAN_SINGLE[.]pit$|[.]pit$' | head -n1 || true)"
             if [ -n "$PIT_MEMBER" ]; then
               tar -xOf "$CSC_PACKAGE" "$PIT_MEMBER" > evidence/extracted/A20_CAN_SINGLE.pit
               samloader print-pit --file evidence/extracted/A20_CAN_SINGLE.pit |
