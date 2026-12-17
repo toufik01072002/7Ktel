@@ -10,6 +10,35 @@ LOG="${TMPDIR:-/tmp}/7ktel-modemd-test-$.log"
 APNDIR="${TMPDIR:-/tmp}/7ktel-apn-test-$"
 APNFILE="$APNDIR/profile"
 mkdir -m 700 "$APNDIR"
+
+# Instance-lock input validation: every unsafe lock must fail before socket creation.
+BADSOCK="${TMPDIR:-/tmp}/7ktel-modemd-badlock-$.sock"
+BADLOCK="${TMPDIR:-/tmp}/7ktel-modemd-badlock-$.lock"
+TARGETLOCK="${TMPDIR:-/tmp}/7ktel-modemd-target-$.lock"
+BADDIR="${TMPDIR:-/tmp}/7ktel-modemd-lockdir-$"
+expect_lock_rejection() {
+  lock_path="$1"
+  socket_path="$2"
+  if "$BIN" --serve --socket "$socket_path" --lock "$lock_path" \
+      --apn-profile "$APNFILE" --client-gid "$(id -g)" >/dev/null 2>&1; then
+    echo "unsafe instance lock unexpectedly accepted: $lock_path" >&2
+    exit 1
+  fi
+  [ ! -S "$socket_path" ]
+}
+expect_lock_rejection "relative-7ktel.lock" "$BADSOCK"
+: > "$TARGETLOCK"
+ln -s "$TARGETLOCK" "$BADLOCK"
+expect_lock_rejection "$BADLOCK" "$BADSOCK"
+rm -f "$BADLOCK" "$TARGETLOCK"
+: > "$BADLOCK"
+chmod 0666 "$BADLOCK"
+expect_lock_rejection "$BADLOCK" "$BADSOCK"
+rm -f "$BADLOCK"
+mkdir "$BADDIR"
+expect_lock_rejection "$BADDIR" "$BADSOCK"
+rmdir "$BADDIR"
+rm -f "$BADSOCK" "$BADLOCK" "$TARGETLOCK"
 CLIENT_GID="$(id -g)"
 "$BIN" --serve --socket "$TMP" --lock "$LOCK" --apn-profile "$APNFILE" --client-gid "$CLIENT_GID" > /dev/null 2>"$LOG" &
 PID=$!
