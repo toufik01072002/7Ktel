@@ -47,6 +47,8 @@ static int valid_apn(const char *value)
         unsigned char c = (unsigned char)value[i];
         if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
             (c >= '0' && c <= '9') || c == '-') {
+            if (c == '-' && label_length == 0)
+                return 0;
             if (++label_length > 63u)
                 return 0;
         } else if (c == '.') {
