@@ -129,3 +129,10 @@ The exact firmware extraction materially advances the protocol reverse engineeri
 6. Only enable the production backend after static protocol analysis and a controlled, consented A205W hardware test confirm both state transitions.
 
 This report records exact-target static disassembly evidence. It does not claim that 4G data activation has been implemented or tested.
+
+
+## Next extraction: exact CP/CSC firmware configuration audit
+
+A separate GitHub Actions workflow, `.github/workflows/a205w-cpefs-config.yml`, now resolves the same exact Samsung FUS version and selectively downloads only the CP and CSC components. It inventories their TAR members, scans modem/filesystem images for CPEFS and `cp.xml` markers, and records any candidate configuration evidence. It does not flash the device or write to any partition.
+
+This is necessary because the AP vendor image alone does not contain the mounted CPEFS configuration used by `ModemFactory::LoadModemConfiguration`. The workflow is intentionally evidence-only; the production backend remains fail-closed until the exact `ModemIntfType` and transport semantics are confirmed.
