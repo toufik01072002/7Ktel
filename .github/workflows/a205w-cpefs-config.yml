@@ -75,7 +75,7 @@ jobs:
               [ -n "$member" ] || continue
               leaf="$(basename "$member")"
               case "$leaf" in
-                *modem*|*cpefs*|*cpfs*|*efs*|*.img|*.img.lz4|*.bin|*.bin.lz4)
+                *modem*|*cpefs*|*cpfs*|*efs*|*.pit)
                   safe="$(printf '%s' "$leaf" | tr -c 'A-Za-z0-9._-' '_')"
                   raw="/tmp/$base-$safe.payload"
                   tar -xOf "$package" "$member" > "$raw"
