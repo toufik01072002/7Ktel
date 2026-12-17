@@ -91,3 +91,62 @@ The findings above can be checked against these exact source files at the inspec
 - [n7100 GPRS callbacks — samsung-ipc/devices/n7100/n7100.c](https://github.com/kbc-developers/external_libsamsung-ipc/blob/00c0e2f3a09731f5b0161ab528e56c906c3f28aa/samsung-ipc/devices/n7100/n7100.c)
 
 The command constants and structure sizes in these files must not be copied into the 7Ktel A205W implementation until corroborated by an A205W-matching vendor source or a trustworthy, decoded capture.
+
+
+## Newer Exynos7885 RIL comparison (Android 11 family)
+
+A newer 64-bit Samsung RIL reference has now been located in
+[Roynas-Android-Playground/vendor_samsung_exynos7885-common](https://github.com/Roynas-Android-Playground/vendor_samsung_exynos7885-common),
+branch `bumblebee`. Its common proprietary-files manifest identifies the
+binary source as A305FN Android 11 firmware
+`A305FNXXS6CWA3`; the separate A20 device manifest identifies A205FN
+Android 11 device-specific blobs `A205FNXXSBCWC3`. Neither is the exact
+SM-A205W firmware `A205WVLSCCWD1`.
+
+Cross-architecture ELF inspection of the shared 64-bit `libsec-ril.so`
+confirms a newer vendor implementation with:
+
+- `DataCallManager::DoSetAllowData`
+- `IpcModemImplData::SetMobileDataSetting`
+- `IpcProtocol41Data::IpcTxSetMobileDataSetting`
+- `IpcModemImplData::ActivatePdpContext`
+- `LteEpdgDataCallManager::DoSetupDataCall` and `DoDeactivateDataCall`
+- `DataCallManager::OnPsStateChanged`, `OnPsAttachDone`, and
+  `OnPsDetachDone`
+
+The observed shared-reference call path allocates internal RIL transaction
+types 1311 (`0x51f`) for `SetMobileDataSetting` and 1301 (`0x515`) for
+`ActivatePdpContext`, using IPC protocol instance 2. These are internal
+transaction identifiers, not proven SIPC5 wire command IDs. The
+`IpcProtocol41Data` methods build the modem-facing requests; their exact
+wire encoding still requires matching firmware/configuration evidence.
+
+The shared RIL also contains candidate channel classes
+`SockMHIIoChannel`, `SockPhonetIoChannel`, and `DevIoctlIoChannel`,
+plus the `rmnet_mhi0` and `pdpContextTable` strings. The presence of a
+class or string does not prove that it is selected for the A205W. The
+common device tree sets `vendor.sec.rild.libpath=/vendor/lib64/libsec-ril.so`
+and `vendor.sec.rild.libpath2=/vendor/lib64/libsec-ril-dsds.so`; its
+init scripts start `rild` and `rild -c 2`, while the baseband init starts
+`cbd -tss310`. These are Android vendor runtime arrangements and must not
+be copied into Alpine as services.
+
+## Exact SM-A205W firmware extraction
+
+The official Samsung firmware catalogue identifies
+`A205WVLSCCWD1` as Android 11 for SM-A205W, CSC SOL/Canada, with CSC build
+`A205WOYVCCWD1` and security patch 2023-05-01:
+[SamFW firmware record](https://samfw.com/firmware/sm-a205w/SOL/A205WVLSCCWD1).
+
+A GitHub Actions workflow now uses the pinned
+[topjohnwu/samloader-rs 3.0.0](https://github.com/topjohnwu/samloader-rs/releases/tag/3.0.0)
+FUS client to resolve the exact firmware from Samsung's update service and
+selectively download only the AP component. It then extracts the vendor
+partition and audits the exact `libsec-ril.so`, RIL init scripts and
+vendor properties. The full firmware archive is not uploaded as an artifact;
+only the extracted RIL evidence and report are retained.
+
+Until that exact extraction succeeds, the A305FN/A205FN comparison remains
+reference-only. The production 7Ktel backend in `src/data_backend.c`
+must remain unavailable and return `-ENOTSUP`; no modem command is sent
+by this research workflow.
