@@ -34,9 +34,9 @@ $(DISPATCH_TEST): tests/test_dispatch.c src/dispatch.c src/router.c include/7kte
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_dispatch.c src/dispatch.c src/router.c -o $@
 
-$(SIM_TEST): tests/test_sim.c src/sim.c include/7ktel/sim.h
+$(SIM_TEST): tests/test_sim.c src/sim.c src/event.c include/7ktel/sim.h include/7ktel/event.h
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_sim.c src/sim.c -o $@
+	$(CC) $(CFLAGS) tests/test_sim.c src/sim.c src/event.c -o $@
 
 $(EVENT_TEST): tests/test_event.c src/event.c include/7ktel/event.h include/7ktel/sim.h
 	mkdir -p build
