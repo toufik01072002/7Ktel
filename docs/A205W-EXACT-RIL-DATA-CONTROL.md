@@ -40,6 +40,27 @@ This is the exact 9-byte payload passed to the RIL IO-channel abstraction. The L
 
 **Important:** the disassembly proves the two boolean fields are serialized, but this static pass has not yet established their semantic names or which value combination represents the user's mobile-data toggle on this carrier/region. The handler also contains region checks before dispatching the modem operation. Do not guess the two booleans or transmit this request yet.
 
+## Separate data-call-establish control command
+
+A second, distinct method is present in the exact target binary:
+
+- `IpcModemImplData::SetDataCallEstablish(Message*, bool)` at `0x2d3508`
+- `IpcModem::SetDataCallEstablish(Message*, bool)` at `0x2c34a4`
+- `IpcProtocol41Data::IpcTxSetDataCallEstablish(bool)` at `0x2ecafc`
+
+The implementation obtains protocol instance 2, allocates internal transaction type `306 (0x132)`, then dispatches to the protocol method. The protocol method writes this exact 8-byte payload:
+
+| Offset | Width | Value |
+|---:|---:|---|
+| 0 | 4 | `08 00 00 00` — payload length |
+| 4 | 2 | `03 02` — command identifier `0x0203`, little-endian |
+| 6 | 1 | `03` — protocol/type byte |
+| 7 | 1 | `01` when the bool is true; `02` when false |
+
+Unlike the two-boolean `0x1d0d` setting request, this is a one-boolean data-call-establish request. The exact A205W payload serializer is now implemented and unit-tested in `src/a205w_data_protocol.c`. It is deliberately not connected to `data_backend.c` and cannot transmit anything.
+
+The method name and byte-level bool mapping are established by the exact binary. The remaining integration questions are which RIL state transitions call it, what modem response/event confirms completion, and how its selected IO channel is configured. Therefore the production backend remains disabled.
+
 ## PDP context path
 
 The exact target binary also exports:
