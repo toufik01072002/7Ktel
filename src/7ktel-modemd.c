@@ -13,6 +13,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 #include "7ktel/router.h"
+#include "7ktel/dispatch.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -70,10 +71,11 @@ static void send_error(int fd, const char *error)
         (void)send_all(fd, response, (size_t)n);
 }
 
-static void reply(int fd, const char *request, const struct ktel_router *router)
+static void reply(int fd, const char *request, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher)
 {
     const char *response = NULL;
     char route_stats[512];
+    char dispatch_stats[768];
     if (strcmp(request, "7KTEL/1 status") == 0)
         response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
                    "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
@@ -99,6 +101,27 @@ static void reply(int fd, const char *request, const struct ktel_router *router)
             ktel_router_queued_messages(router, KTEL_ROUTE_MISC), ktel_router_queued_bytes(router, KTEL_ROUTE_MISC));
         if (n > 0 && (size_t)n < sizeof(route_stats))
             response = route_stats;
+        else
+            send_error(fd, "internal_error");
+    }
+    else if (strcmp(request, "7KTEL/1 dispatch-stats") == 0) {
+        int n = snprintf(dispatch_stats, sizeof(dispatch_stats),
+            "{\\"api_version\\":\\"1\\",\\"dispatcher\\":\\"ready\\","
+            "\\"hardware_access\\":false,\\"routes\\":{"
+            "\\"fmt\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
+            "\\"rfs\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
+            "\\"data\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
+            "\\"boot\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
+            "\\"dump\\":{\\"registered\\":%s,\\"delivered\\":%zu},"
+            "\\"misc\\":{\\"registered\\":%s,\\"delivered\\":%zu}}}\\n",
+            ktel_dispatcher_is_registered(dispatcher, KTEL_ROUTE_FMT) ? "true" : "false", ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_FMT),
+            ktel_dispatcher_is_registered(dispatcher, KTEL_ROUTE_RFS) ? "true" : "false", ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_RFS),
+            ktel_dispatcher_is_registered(dispatcher, KTEL_ROUTE_DATA) ? "true" : "false", ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_DATA),
+            ktel_dispatcher_is_registered(dispatcher, KTEL_ROUTE_BOOT) ? "true" : "false", ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_BOOT),
+            ktel_dispatcher_is_registered(dispatcher, KTEL_ROUTE_DUMP) ? "true" : "false", ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_DUMP),
+            ktel_dispatcher_is_registered(dispatcher, KTEL_ROUTE_MISC) ? "true" : "false", ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_MISC));
+        if (n > 0 && (size_t)n < sizeof(dispatch_stats))
+            response = dispatch_stats;
         else
             send_error(fd, "internal_error");
     }
@@ -137,7 +160,7 @@ static int remaining_ms(const struct timespec *deadline)
     return (int)((ns + 999999LL) / 1000000LL);
 }
 
-static void handle_client(int fd, const struct ktel_router *router)
+static void handle_client(int fd, const struct ktel_router *router, const struct ktel_dispatcher *dispatcher)
 {
     char request[REQUEST_MAX + 1];
     size_t used = 0;
@@ -194,7 +217,7 @@ static void handle_client(int fd, const struct ktel_router *router)
         return;
     }
     request[used] = '\0';
-    reply(fd, request, router);
+    reply(fd, request, router, dispatcher);
 }
 
 static int serve(const char *path)
@@ -204,10 +227,13 @@ static int serve(const char *path)
     struct sigaction sa;
     mode_t old_mask;
     struct ktel_router *router;
+    struct ktel_dispatcher *dispatcher;
 
     if (safe_socket_path(path) != 0) return 2;
     router = ktel_router_create();
     if (!router) { perror("router initialization"); return 1; }
+    dispatcher = ktel_dispatcher_create(router);
+    if (!dispatcher) { perror("dispatcher initialization"); ktel_dispatcher_destroy(dispatcher); ktel_router_destroy(router); return 1; }
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (server < 0) { perror("socket"); ktel_router_destroy(router); return 1; }
     memset(&addr, 0, sizeof(addr));
@@ -215,11 +241,11 @@ static int serve(const char *path)
     memcpy(addr.sun_path, path, strlen(path) + 1);
     old_mask = umask(0077);
     if (bind(server, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-        umask(old_mask); perror("bind"); close(server); ktel_router_destroy(router); return 1;
+        umask(old_mask); perror("bind"); close(server); ktel_dispatcher_destroy(dispatcher); ktel_router_destroy(router); return 1;
     }
     umask(old_mask);
     if (chmod(path, 0660) != 0 || listen(server, 8) != 0) {
-        perror("chmod/listen"); close(server); unlink(path); ktel_router_destroy(router); return 1;
+        perror("chmod/listen"); close(server); unlink(path); ktel_dispatcher_destroy(dispatcher); ktel_router_destroy(router); return 1;
     }
 
     memset(&sa, 0, sizeof(sa));
@@ -237,11 +263,12 @@ static int serve(const char *path)
             if (stopping) break;
             perror("accept"); break;
         }
-        handle_client(client, router);
+        handle_client(client, router, dispatcher);
         close(client);
     }
     close(server);
     unlink(path);
+    ktel_dispatcher_destroy(dispatcher);
     ktel_router_destroy(router);
     return 0;
 }
