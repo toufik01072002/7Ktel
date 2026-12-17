@@ -52,6 +52,13 @@ assert '"sim":"unknown"' in data, data
 assert '"source":"offline"' in data, data
 assert '"sequence":0' in data, data
 assert '"hardware_access":false' in data, data
+data = request(b"7KTEL/1 sim-identity\\n")
+assert '"iccid_available":false' in data, data
+assert '"imsi_available":false' in data, data
+assert '"authentication":"unknown"' in data, data
+assert '"source":"offline"' in data, data
+assert '"identifiers_exposed":false' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 dispatch-stats\n")
 assert '"dispatcher":"ready"' in data, data
 assert '"fmt":{"registered":false,"delivered":0}' in data, data
