@@ -209,7 +209,7 @@ int main(int argc,char **argv) {
                              "Echec de commande - etat non confirme");
                     refresh=0;
                 }
-            } else if(current==DATA && y>=1180 && y<1260) {
+            } else if(current==DATA && y>=1200 && y<1280) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
             } else if(current==APN_EDIT && y>=190 && y<710) {
                 edit_field=(y-190)/130; if(edit_field>3) edit_field=3;
