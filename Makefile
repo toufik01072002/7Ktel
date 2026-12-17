@@ -47,9 +47,9 @@ $(CLIENT_TEST): tests/test_client.c src/client.c include/7ktel/client.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_client.c src/client.c -o $@
 
-$(SIPC5_TEST): tests/test_sipc5.c src/sipc5.c include/7ktel/sipc5.h
+$(SIPC5_TEST): tests/test_sipc5.c src/sipc5.c src/sipc5_encode.c include/7ktel/sipc5.h
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_sipc5.c src/sipc5.c -o $@
+	$(CC) $(CFLAGS) tests/test_sipc5.c src/sipc5.c src/sipc5_encode.c -o $@
 
 $(ROUTER_TEST): tests/test_router.c src/router.c include/7ktel/router.h
 	mkdir -p build
