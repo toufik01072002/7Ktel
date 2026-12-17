@@ -69,11 +69,11 @@ static void test_full_queue_does_not_overwrite(void)
     unsigned int i;
 
     assert(router);
-    for (i = 0; i < KTEL_ROUTE_QUEUE_MAX_MESSAGES; ++i)
+    for (i = 0; i < KT_ROUTE_QUEUE_MAX_MESSAGES; ++i)
         assert(ktel_router_push(router, 235, &payload, 1) == 0);
     assert(ktel_router_push(router, 235, &payload, 1) == -ENOBUFS);
     assert(ktel_router_queued_messages(router, KTEL_ROUTE_FMT) ==
-           KTEL_ROUTE_QUEUE_MAX_MESSAGES);
+           KT_ROUTE_QUEUE_MAX_MESSAGES);
     assert(ktel_router_pop(router, KTEL_ROUTE_FMT, &message) == 0);
     assert(message.payload_len == 1 && message.payload[0] == payload);
     ktel_route_message_release(&message);
