@@ -6,6 +6,7 @@ CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -D_DEFAULT_SOURCE -Iinclude
 TARGET = build/7ktel
 MODEMD = build/7ktel-modemd
 SIPC5_TEST = build/test-sipc5
+ROUTER_TEST = build/test-router
 
 .PHONY: all check install clean
 all: $(TARGET) $(MODEMD)
@@ -22,9 +23,14 @@ $(SIPC5_TEST): tests/test_sipc5.c src/sipc5.c include/7ktel/sipc5.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_sipc5.c src/sipc5.c -o $@
 
-check: all $(SIPC5_TEST)
+$(ROUTER_TEST): tests/test_router.c src/router.c include/7ktel/router.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_router.c src/router.c -o $@
+
+check: all $(SIPC5_TEST) $(ROUTER_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
+	./$(ROUTER_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all
