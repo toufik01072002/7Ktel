@@ -552,51 +552,91 @@ jobs:
           done
           python3 - <<'PY'
           import os, re, subprocess
-          roots = ["/tmp/a20-elf/system-lib64", "/tmp/a20-elf/vndk-lib64", "/tmp/a20-elf/runtime-lib64", "/tmp/a20-elf/i18n-lib64", "/tmp/a20-elf/vendor-lib64"]
-          candidates = {}
-          for root in roots:
+          roots = {
+              "vendor": "/tmp/a20-elf/vendor-lib64",
+              "vndk": "/tmp/a20-elf/vndk-lib64",
+              "runtime": "/tmp/a20-elf/runtime-lib64",
+              "i18n": "/tmp/a20-elf/i18n-lib64",
+              "system": "/tmp/a20-elf/system-lib64",
+          }
+          indexes = {}
+          for category, root in roots.items():
+              index = {}
               for base, _, files in os.walk(root):
                   for fn in files:
-                      p = os.path.join(base, fn)
-                      if not os.path.isfile(p):
+                      path = os.path.join(base, fn)
+                      if not os.path.isfile(path):
                           continue
                       try:
-                          h = subprocess.run(["readelf", "-h", p], capture_output=True, text=True, timeout=5)
-                          if h.returncode: continue
-                          dyn = subprocess.run(["readelf", "-d", p], capture_output=True, text=True, timeout=5)
+                          hdr = subprocess.run(["readelf", "-h", path], capture_output=True, text=True, timeout=5)
+                          if hdr.returncode:
+                              continue
+                          dyn = subprocess.run(["readelf", "-d", path], capture_output=True, text=True, timeout=5)
                           soname = re.search(r"\(SONAME\).*\[([^]]+)\]", dyn.stdout)
-                          candidates.setdefault(soname.group(1) if soname else fn, []).append(p)
+                          index.setdefault(soname.group(1) if soname else fn, []).append(path)
                       except Exception:
                           pass
-          seeds = ["ril-audit/extracted/rild", "ril-audit/extracted/cbd",
-                   "ril-audit/extracted/libsec-ril.so", "ril-audit/extracted/libsec-ril-dsds.so",
-                   "ril-audit/extracted/libril.so", "ril-audit/extracted/vndservicemanager",
-                   "ril-audit/extracted/secril_config_svc",
-                   "ril-audit/system-runtime/audit-hwservicemanager",
-                   "ril-audit/system-runtime/audit-servicemanager"]
-          queue = [(p, os.path.basename(p)) for p in seeds if os.path.isfile(p)]
-          seen, unresolved, lines = set(), set(), []
-          while queue:
-              path, label = queue.pop(0)
-              if path in seen: continue
-              seen.add(path)
-              dyn = subprocess.run(["readelf", "-d", path], capture_output=True, text=True).stdout
-              needed = re.findall(r"\(NEEDED\).*\[([^]]+)\]", dyn)
-              lines.append(f"## {label} :: {path}")
-              for dep in needed:
-                  matches = candidates.get(dep, [])
-                  if matches:
-                      lines.append(f"FOUND {dep} -> " + " ; ".join(matches[:4]))
-                      queue.extend((m, dep) for m in matches if m not in seen)
-                  else:
-                      unresolved.add(dep)
-                      lines.append(f"UNRESOLVED {dep}")
+              indexes[category] = index
+          public_file = "ril-audit/linkerconfig-inputs/_system_etc_public.libraries.txt"
+          public = set()
+          if os.path.isfile(public_file):
+              for line in open(public_file, errors="replace"):
+                  line = line.strip()
+                  if line and not line.startswith("#"):
+                      public.add(line.split()[0])
+          def closure(label, seeds, order, allow_system_private=False):
+              queue = [(p, os.path.basename(p)) for p in seeds if os.path.isfile(p)]
+              seen, unresolved, lines = set(), set(), []
+              while queue:
+                  path, name = queue.pop(0)
+                  if path in seen:
+                      continue
+                  seen.add(path)
+                  dyn = subprocess.run(["readelf", "-d", path], capture_output=True, text=True).stdout
+                  needed = re.findall(r"\(NEEDED\).*\[([^]]+)\]", dyn)
+                  lines.append(f"## {name} :: {path}")
+                  for dep in needed:
+                      chosen = None
+                      for category in order:
+                          matches = sorted(indexes[category].get(dep, []))
+                          if category == "system" and not allow_system_private and dep not in public:
+                              continue
+                          if matches:
+                              chosen = matches[0]
+                              lines.append(f"FOUND {dep} [{category}] -> {chosen}")
+                              break
+                      if chosen:
+                          if chosen not in seen:
+                              queue.append((chosen, dep))
+                      else:
+                          unresolved.add(dep)
+                          lines.append(f"UNRESOLVED {dep}")
+              lines.append(f"## {label}: visited={len(seen)} unresolved={len(unresolved)}")
+              lines.append("## unresolved names: " + (", ".join(sorted(unresolved)) if unresolved else "none"))
+              return lines, unresolved, len(seen)
+          vendor_seeds = [
+              "ril-audit/extracted/rild", "ril-audit/extracted/cbd",
+              "ril-audit/extracted/libsec-ril.so", "ril-audit/extracted/libsec-ril-dsds.so",
+              "ril-audit/extracted/libril.so", "ril-audit/extracted/vndservicemanager",
+              "ril-audit/extracted/secril_config_svc",
+          ]
+          system_seeds = [
+              "ril-audit/system-runtime/audit-hwservicemanager",
+              "ril-audit/system-runtime/audit-servicemanager",
+          ]
+          vendor_lines, vendor_unresolved, vendor_seen = closure(
+              "Samsung vendor radio namespace",
+              vendor_seeds, ["vendor", "vndk", "runtime", "i18n", "system"])
+          system_lines, system_unresolved, system_seen = closure(
+              "Android system service-manager namespace",
+              system_seeds, ["system", "runtime", "i18n", "vndk"], True)
           with open("ril-audit/recursive-elf-dependency-closure.txt", "w") as f:
-              f.write("# Recursive ELF DT_NEEDED closure; basename matching only.\n")
-              f.write(f"# ELF candidates indexed: {sum(map(len, candidates.values()))}\n")
-              f.write(f"# ELF files visited: {len(seen)}\n")
-              f.write("\n".join(lines) + "\n\n## Unresolved dependency basenames\n")
-              f.write("\n".join(sorted(unresolved)) + "\n")
+              f.write("# Namespace-prioritized ELF DT_NEEDED closure.\n")
+              f.write("# Vendor RIL resolves vendor -> VNDK APEX -> runtime/i18n APEX -> public system libraries.\n")
+              f.write("# System managers are analyzed separately. This is still a static candidate resolver, not execution by Android linkerconfig.\n")
+              f.write(f"# ELF candidates indexed: {sum(len(x) for x in indexes.values())}\n")
+              f.write("\n".join(vendor_lines + [""] + system_lines) + "\n")
+              f.write(f"\nSUMMARY vendor_visited={vendor_seen} vendor_unresolved={len(vendor_unresolved)} system_manager_visited={system_seen} system_manager_unresolved={len(system_unresolved)}\n")
           PY
           {
             echo "# Android system partition runtime inventory"
@@ -732,8 +772,8 @@ jobs:
               if [ -s /tmp/vendor.raw.img ]; then debugfs -R "stat $p" /tmp/vendor.raw.img 2>&1 || true; fi
             done
             echo "## Closure interpretation"
-            echo "The recursive DT_NEEDED report indexes system, VNDK, runtime, i18n and vendor ELF candidates by basename. It is an inventory, not a namespace-correct linker closure; duplicate SONAMEs are intentionally retained."
-            echo "Any UNRESOLVED libandroidicu.so must be resolved against the exact Android linker namespace and symlink/APEX layout before treating it as a hard blocker."
+            echo "The recursive DT_NEEDED report uses a namespace-prioritized vendor closure (vendor, VNDK, runtime/i18n APEX, then public system libraries) and a separate system-manager closure."
+            echo "A static candidate match is not proof that Android linkerconfig will load the object; verify exact linker namespace policy and symlink targets before runtime execution."
             echo "## Confirmed radio startup contract"
             grep -E 'service ril-daemon|service ril-daemon1|service cpboot-daemon|service network_config|service sim_config|vendor[.]sec[.]rild[.]libpath|ro[.]radio[.]noril|ro[.]vndk[.]version' ril-audit/vendor-linkerconfig-inputs-summary.txt || true
             echo "## Radio HIDL transport declarations"
