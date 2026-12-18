@@ -227,6 +227,21 @@ jobs:
           for dir in /lib64 /system/lib64 /system/system/lib64; do
             debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" >> ril-audit/system-lib64-list.txt 2>&1 || true
           done
+          # Keep full ELF trees transient on the runner to compute recursive DT_NEEDED closure.
+          mkdir -p /tmp/a20-elf/system-lib64 /tmp/a20-elf/vndk-lib64 /tmp/a20-elf/runtime-lib64 /tmp/a20-elf/vendor-lib64
+          debugfs -R "rdump /system/lib64 /tmp/a20-elf/system-lib64" "$SYSTEM_IMAGE" >/tmp/a20-elf-system-rdump.log 2>&1 || true
+          debugfs -R "rdump /system/apex/com.android.vndk.current/lib64 /tmp/a20-elf/vndk-lib64" "$SYSTEM_IMAGE" >/tmp/a20-elf-vndk-rdump.log 2>&1 || true
+          debugfs -R "rdump /system/apex/com.android.runtime/lib64 /tmp/a20-elf/runtime-lib64" "$SYSTEM_IMAGE" >/tmp/a20-elf-runtime-rdump.log 2>&1 || true
+          VENDOR_IMAGE=/tmp/vendor.raw.img
+          [ -s "$VENDOR_IMAGE" ] || VENDOR_IMAGE=/tmp/vendor.img
+          if [ -s "$VENDOR_IMAGE" ]; then
+            debugfs -R "rdump /lib64 /tmp/a20-elf/vendor-lib64" "$VENDOR_IMAGE" >/tmp/a20-elf-vendor-rdump.log 2>&1 || true
+          fi
+          mkdir -p ril-audit/system-init
+          for path in /system/etc/init/hwservicemanager.rc /system/etc/init/servicemanager.rc /system/etc/vintf/manifest.xml; do
+            dst="ril-audit/system-init/$(basename "$path")"
+            debugfs -R "dump $path $dst" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
+          done
           # Android APEX entries may appear as package files or expanded directories
           # in the extracted ext4 image. Record both forms; never assume a .apex suffix.
           : > ril-audit/system-apex-list.txt
@@ -388,8 +403,65 @@ jobs:
               echo "NOT_FOUND $path" >> ril-audit/service-manager-elf-audit.txt
             fi
           done
+          python3 - <<'PY'
+          import os, re, subprocess
+          roots = ["/tmp/a20-elf/system-lib64", "/tmp/a20-elf/vndk-lib64", "/tmp/a20-elf/runtime-lib64", "/tmp/a20-elf/vendor-lib64"]
+          candidates = {}
+          for root in roots:
+              for base, _, files in os.walk(root):
+                  for fn in files:
+                      p = os.path.join(base, fn)
+                      if not os.path.isfile(p):
+                          continue
+                      try:
+                          h = subprocess.run(["readelf", "-h", p], capture_output=True, text=True, timeout=5)
+                          if h.returncode: continue
+                          dyn = subprocess.run(["readelf", "-d", p], capture_output=True, text=True, timeout=5)
+                          soname = re.search(r"\(SONAME\).*\[([^]]+)\]", dyn.stdout)
+                          candidates.setdefault(soname.group(1) if soname else fn, []).append(p)
+                      except Exception:
+                          pass
+          seeds = ["ril-audit/extracted/rild", "ril-audit/extracted/cbd",
+                   "ril-audit/extracted/libsec-ril.so", "ril-audit/extracted/libsec-ril-dsds.so",
+                   "ril-audit/extracted/libril.so", "ril-audit/extracted/vndservicemanager",
+                   "ril-audit/extracted/secril_config_svc",
+                   "ril-audit/system-runtime/audit-hwservicemanager",
+                   "ril-audit/system-runtime/audit-servicemanager"]
+          queue = [(p, os.path.basename(p)) for p in seeds if os.path.isfile(p)]
+          seen, unresolved, lines = set(), set(), []
+          while queue:
+              path, label = queue.pop(0)
+              if path in seen: continue
+              seen.add(path)
+              dyn = subprocess.run(["readelf", "-d", path], capture_output=True, text=True).stdout
+              needed = re.findall(r"\(NEEDED\).*\[([^]]+)\]", dyn)
+              lines.append(f"## {label} :: {path}")
+              for dep in needed:
+                  matches = candidates.get(dep, [])
+                  if matches:
+                      lines.append(f"FOUND {dep} -> " + " ; ".join(matches[:4]))
+                      queue.extend((m, dep) for m in matches if m not in seen)
+                  else:
+                      unresolved.add(dep)
+                      lines.append(f"UNRESOLVED {dep}")
+          with open("ril-audit/recursive-elf-dependency-closure.txt", "w") as f:
+              f.write("# Recursive ELF DT_NEEDED closure; basename matching only.\n")
+              f.write(f"# ELF candidates indexed: {sum(map(len, candidates.values()))}\n")
+              f.write(f"# ELF files visited: {len(seen)}\n")
+              f.write("\n".join(lines) + "\n\n## Unresolved dependency basenames\n")
+              f.write("\n".join(sorted(unresolved)) + "\n")
+          PY
           {
             echo "# Android system partition runtime inventory"
+            echo "## Recursive ELF dependency closure"
+            cat ril-audit/recursive-elf-dependency-closure.txt
+            echo
+            echo "## System init/VINTF service declarations"
+            for f in ril-audit/system-init/*; do
+              [ -s "$f" ] || continue
+              echo "### $f"
+              grep -Ein 'service |interface |manifest|hwbinder|binder|radio|lazy|disabled|oneshot|class ' "$f" || true
+            done
             echo "## Service manager and linkerconfig ELF dependencies"
             cat ril-audit/service-manager-elf-audit.txt
             echo
@@ -481,6 +553,7 @@ jobs:
           path: |
             ril-audit/*.txt
             ril-audit/*.log
+            ril-audit/system-init/*
             ril-audit/android-system-runtime-inventory.txt
             ril-audit/system-extraction-status.txt
             ril-audit/system-runtime-extract-map.txt
