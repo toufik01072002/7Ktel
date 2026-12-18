@@ -56,3 +56,9 @@ CI may validate compilation, packaging, static analysis, and unit tests. CI must
 ## Current status
 
 This document establishes the porting direction. It does not mean the compatibility userspace, Samsung RIL runtime, or real telephony functions have been implemented or tested. The first deliverable is the exact A205W firmware dependency inventory, followed by a minimal bootable compatibility runtime and a real read-only RIL health check.
+
+## Public SM-A205W vendor-tree lead
+
+A public repository named AndroidBlobs/vendor_samsung_a20 describes itself as a vendor tree for SM-A205W. Its generated a20-vendor.mk lists device-specific radio components including vendor/bin/hw/rild, vendor/bin/cbd, vendor/lib/libsec-ril.so, vendor/lib64/libsec-ril.so, libvndsecril-client, Samsung radio channel/secbridge/sechook libraries, and RIL init scripts. This is a concrete inventory lead for the compatibility port, not proof that those binaries match firmware A205WVLSCCWD1 or can run outside Android. The exact firmware match, dependency closure, and runtime requirements must be checked before reuse.
+
+The vendor tree is useful for reconstructing the Android-side dependency graph. It does not authorize copying proprietary binaries into the 7Ktel repository. Keep blobs external and device-sourced unless their redistribution terms are confirmed.
