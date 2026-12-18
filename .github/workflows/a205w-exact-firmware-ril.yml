@@ -204,7 +204,7 @@ jobs:
             debugfs -R "ls -p $apex_dir" "$SYSTEM_IMAGE" >> ril-audit/system-apex-list.txt 2>&1 || true
           done
           : > ril-audit/runtime-apex-extract-map.txt
-          RUNTIME_APEX_NAME="$(awk -F/ '$5 ~ /^com\.android\.runtime(@[^/]*)?\.apex$/ {print $5; exit}' ril-audit/system-apex-list.txt)"
+          RUNTIME_APEX_NAME="$(awk -F/ '$5 ~ /^com\.android\.runtime[^/]*\.apex$/ {print $5; exit}' ril-audit/system-apex-list.txt)"
           RUNTIME_APEX_PATH=""
           if [ -n "$RUNTIME_APEX_NAME" ]; then
             if grep -q '^### /system/apex$' ril-audit/system-apex-list.txt; then
