@@ -267,6 +267,5 @@ jobs:
           path: |
             ril-audit/*.txt
             ril-audit/*.log
-            ril-audit/system-runtime/*
           if-no-files-found: warn
           retention-days: 30
