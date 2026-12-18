@@ -29,6 +29,7 @@ DATA_STATE_TEST = build/test-data-state
 NET_COLLECTOR_TEST = build/test-net-collector
 DATA_CONTROLLER_TEST = build/test-data-controller
 A205W_DATA_PROTOCOL_TEST = build/test-a205w-data-protocol
+DATA_CONTROL_MACHINE_TEST = build/test-data-control-machine
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -132,7 +133,11 @@ $(A205W_DATA_PROTOCOL_TEST): tests/test_a205w_data_protocol.c src/a205w_data_pro
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_a205w_data_protocol.c src/a205w_data_protocol.c -o $@
 
-check: all $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A205W_DATA_PROTOCOL_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST)
+$(DATA_CONTROL_MACHINE_TEST): tests/test_data_control_machine.c src/data_control_machine.c include/7ktel/data_control_machine.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_data_control_machine.c src/data_control_machine.c -o $@
+
+check: all $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A205W_DATA_PROTOCOL_TEST) $(DATA_CONTROL_MACHINE_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(SIPC5_RX_TEST)
@@ -153,6 +158,7 @@ check: all $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A2
 	./$(NET_COLLECTOR_TEST)
 	./$(DATA_CONTROLLER_TEST)
 	./$(A205W_DATA_PROTOCOL_TEST)
+	./$(DATA_CONTROL_MACHINE_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all
