@@ -393,3 +393,43 @@ The two-slot Android init declarations are evidence of the stock topology,
 not authorization to run two uncoordinated modem owners. No CPEFS/EFS
 contents are read or changed by this audit. No hardware radio operation has
 been performed.
+
+
+## Recursive ELF closure and Android i18n APEX follow-up (run 50199343516)
+
+The exact-firmware artifact for branch commit
+`8462ab52c1ec6bb91d4752b91e2c94d67b8e30fd` includes a recursive
+`DT_NEEDED` traversal across the extracted vendor RIL binaries, Android
+system libraries, VNDK APEX, and runtime APEX. The scan visited the RIL
+entry points and their transitive shared-library dependencies. It found
+one unresolved SONAME basename, `libandroidicu.so`, reached through
+the system `libsqlite.so` and `libxml2.so` copies. The matching VNDK
+copies of those libraries did not report that dependency. This is a
+basename-level static closure result, not proof that the Android linker
+will fail: namespace selection and APEX search paths still matter.
+
+The system image contains the expanded `/system/apex/com.android.i18n`
+APEX. The previous closure did not include its `lib64` directory, so
+`libandroidicu.so` is not yet classified as genuinely absent. The
+extraction workflow was updated to inventory and recursively scan
+`/system/apex/com.android.i18n/lib64` alongside the system, VNDK,
+runtime, and vendor libraries. The next exact-firmware artifact must
+confirm the SONAME and its own dependencies before this closure is marked
+complete.
+
+The same artifact confirms that `linkerconfig`, `hwservicemanager`,
+and `servicemanager` executables are present. Their ELF dependencies
+were inventoried, but the `/linkerconfig` directory is empty in the
+offline filesystem image and no static `ld.config*.txt` file was found
+at the checked locations. The runtime linker namespace configuration
+must therefore be established from the Android 11 boot/init sequence and
+the `linkerconfig` invocation, rather than fabricated from guessed
+search paths. The presence of the executable alone does not prove that
+the generated configuration is usable in Alpine.
+
+The artifact also confirms that the exact system image has the VNDK
+Radio HIDL libraries and the service-manager binaries. It does not
+establish that Binder/HwBinder devices are mounted, that Android property
+services are available, that vendor services register successfully, or
+that the modem responds. No RIL process was started and no real radio,
+call, SMS, USSD, or LTE data test was performed.
