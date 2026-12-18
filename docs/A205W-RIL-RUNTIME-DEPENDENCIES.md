@@ -716,3 +716,36 @@ This presence cross-check improves the exact binary/service inventory but
 does not establish that `cbd` can safely initialize the modem in an
 Alpine-only boot, nor that the Android service managers can register the
 radio HAL. No daemon or radio device has been opened.
+
+
+## Eureka R24U Binder and Alpine device-filesystem configuration audit
+
+The source tree `toufik01072002/Eureka-Kernel`, branch `R24U`,
+was inspected directly. Its A20 defconfig enables
+`CONFIG_ANDROID`, `CONFIG_ANDROID_BINDER_IPC`, and
+`CONFIG_ANDROID_BINDERFS`. The generated full defconfig sets
+`CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"`.
+The kernel source includes the Binder and BinderFS implementations.
+
+A relevant discrepancy was found in the full defconfig:
+`CONFIG_DEVTMPFS` is disabled there, although the Alpine initramfs
+mounts devtmpfs at `/dev`. The existing downstream Alpine kernel workflow
+already enabled DEVTMPFS/DEVTMPFS_MOUNT, but did not explicitly enforce
+the Android Binder settings or validate the final post-`olddefconfig`
+configuration.
+
+The Eureka R24U workflow was updated in commit
+`8feab83b742145ffb2b64663ca166d96c8474cd8` to explicitly enable
+Android Binder IPC and BinderFS, set the three Binder device contexts,
+and fail the build if any of these options or the Alpine
+DEVTMPFS/PROC/SYS/TMPFS prerequisites are absent after
+`olddefconfig`. The workflow run was queued at the time of this audit;
+the resulting kernel build and packaged `.config` must pass before
+these settings are considered build-verified.
+
+This is source/configuration work only. It does not establish that the
+currently installed kernel on the phone contains these settings, that
+Binder device nodes exist at runtime, or that a binderfs mount and HIDL
+service registration succeed. Do not start the Samsung RIL until those
+runtime checks are completed. No kernel image has been flashed or booted
+as part of this change.
