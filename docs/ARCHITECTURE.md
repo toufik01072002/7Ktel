@@ -14,11 +14,10 @@ the Alpine device state have been verified.
 
 ## Logical components
 
-- **Modem daemon (7ktel-modemd):** sole userspace owner of modem IPC handles,
-  serializes transactions, tracks transport state, and exposes a restricted
-  local control API.
-- **Transport/backend:** handles validated IPC endpoints, SIPC5 framing,
-  response/event demultiplexing, timeouts, and reconnect behavior.
+- **Android compatibility runtime:** minimal device-matched Bionic/Android service environment for the Samsung radio stack when required.
+- **Samsung radio stack:** candidate owner of modem IPC through `rild`, `libsec-ril`, radio HAL, and associated modem boot/diagnostic services. It becomes the owner only after exact-firmware validation.
+- **Radio bridge / 7ktel-modemd:** exposes typed operations and events to Alpine clients. It must use the selected owner's supported interface and must not open modem IPC nodes in parallel.
+- **Native transport/backend:** optional alternative only if Samsung RIL cannot be operated. It must not coexist as a second owner; SIPC5 framing, response/event demultiplexing, timeouts, and reconnect behavior require exact validation.
 - **SIM manager:** SIM presence/readiness and supported PIN/PUK operations.
 - **Network registration manager:** registration state, operator, and radio
   technology.
@@ -35,19 +34,14 @@ the Alpine device state have been verified.
 
 ## Exclusive modem ownership
 
-Only 7ktel-modemd may open `/dev/umts_ipc0` and `/dev/umts_ipc1`. All other
-7Ktel modules communicate with it through a protected Unix-domain socket.
-The daemon serializes access and exposes typed operations, never raw device
-handles, arbitrary ioctl calls, or unrestricted IPC read/write access.
+Exactly one process/service owns `/dev/umts_ipc0` and `/dev/umts_ipc1`. The preferred first port is the matching Samsung RIL stack inside the Android compatibility runtime, with 7ktel-modemd acting as a client/bridge. If later evidence selects the native 7ktel transport instead, the Samsung RIL owner must be disabled cleanly before ownership transfer. Never allow both stacks to open the endpoints concurrently.
 
-Android is shut down in the target boot scenario, but 7Ktel must still audit
-all Alpine processes and fail closed if another process already holds an
-endpoint. A private lock prevents duplicate 7Ktel daemon instances; it is
+All other 7Ktel modules communicate through a protected typed local API, never raw device handles, arbitrary ioctl calls, or unrestricted IPC access. The owner audit must include processes in the compatibility runtime and Alpine. A private lock prevents duplicate 7Ktel daemon instances; it is
 not, by itself, a system-wide access-control mechanism. Device permissions
 and the actual kernel driver's open semantics must be validated before
 live transport is enabled.
 
-See [Exclusive modem ownership](MODEM-EXCLUSIVE-OWNERSHIP.md).
+See [Exclusive modem ownership](MODEM-EXCLUSIVE-OWNERSHIP.md) and [A205W RIL runtime dependencies](A205W-RIL-RUNTIME-DEPENDENCIES.md).
 
 ## Alpine network configuration
 
