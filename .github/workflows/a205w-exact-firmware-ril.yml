@@ -192,9 +192,34 @@ jobs:
           done
           mkdir -p ril-audit/system-runtime
           : > ril-audit/system-runtime-extract-map.txt
-          for path in /etc/ld.config.txt /system/etc/ld.config.txt /system/etc/ld.config.29.txt /system/bin/linker64 /bin/linker64 /system/lib64/libc.so /lib64/libc.so /system/lib64/libc++.so /lib64/libc++.so /system/lib64/liblog.so /lib64/liblog.so /system/lib64/libcutils.so /lib64/libcutils.so /system/lib64/libutils.so /lib64/libutils.so /system/lib64/libdl.so /lib64/libdl.so /system/lib64/libm.so /lib64/libm.so /system/lib64/libbinder.so /lib64/libbinder.so /system/lib64/libhidlbase.so /lib64/libhidlbase.so /system/lib64/libhwbinder.so /lib64/libhwbinder.so /system/lib64/libhidltransport.so /lib64/libhidltransport.so /system/lib64/libnetutils.so /lib64/libnetutils.so /system/lib64/libhardware_legacy.so /lib64/libhardware_legacy.so /system/lib64/librilutils.so /lib64/librilutils.so; do
-            dst="ril-audit/system-runtime/$(basename "$path")"
-            debugfs -R "dump $path $dst" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
+          : > ril-audit/system-runtime-symlinks.txt
+          # Record symlink metadata before resolving Android 11 linker/APEX paths.
+          for path in /system/bin/linker64 /system/lib64/libc.so /system/lib64/libdl.so /system/lib64/libm.so; do
+            {
+              echo "### $path"
+              debugfs -R "stat $path" "$SYSTEM_IMAGE" 2>&1 || true
+            } >> ril-audit/system-runtime-symlinks.txt
+          done
+          for path in \
+            /etc/ld.config.txt /system/etc/ld.config.txt /system/etc/ld.config.29.txt \
+            /system/bin/linker64 /bin/linker64 /apex/com.android.runtime/bin/linker64 \
+            /system/lib64/libc.so /lib64/libc.so /apex/com.android.runtime/lib64/bionic/libc.so \
+            /system/lib64/libc++.so /lib64/libc++.so \
+            /system/lib64/liblog.so /lib64/liblog.so \
+            /system/lib64/libcutils.so /lib64/libcutils.so \
+            /system/lib64/libutils.so /lib64/libutils.so \
+            /system/lib64/libdl.so /lib64/libdl.so /apex/com.android.runtime/lib64/bionic/libdl.so \
+            /system/lib64/libm.so /lib64/libm.so /apex/com.android.runtime/lib64/bionic/libm.so \
+            /system/lib64/libbinder.so /lib64/libbinder.so \
+            /system/lib64/libhidlbase.so /lib64/libhidlbase.so \
+            /system/lib64/libhwbinder.so /lib64/libhwbinder.so \
+            /system/lib64/libhidltransport.so /lib64/libhidltransport.so \
+            /system/lib64/libnetutils.so /lib64/libnetutils.so \
+            /system/lib64/libhardware_legacy.so /lib64/libhardware_legacy.so \
+            /system/lib64/librilutils.so /lib64/librilutils.so; do
+            dst="ril-audit/system-runtime/$(echo "$path" | tr '/' '_')"
+            # debugfs cat resolves fast symlinks; dump preserves the symlink inode.
+            debugfs -R "cat $path" "$SYSTEM_IMAGE" > "$dst" 2>/dev/null || true
             if [ -s "$dst" ]; then
               echo "EXTRACTED $path" >> ril-audit/system-runtime-extract-map.txt
             else
