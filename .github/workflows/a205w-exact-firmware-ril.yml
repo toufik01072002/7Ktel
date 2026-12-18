@@ -196,39 +196,54 @@ jobs:
           for dir in /lib64 /system/lib64 /system/system/lib64; do
             debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" >> ril-audit/system-lib64-list.txt 2>&1 || true
           done
-          # Inspect the Android 11 runtime APEX that normally supplies Bionic/linker.
+          # Android 11 APEX packages are stored as files in /system/apex;
+          # /apex is normally only the runtime mount point.
+          : > ril-audit/system-apex-list.txt
+          for apex_dir in /system/apex /apex; do
+            echo "### $apex_dir" >> ril-audit/system-apex-list.txt
+            debugfs -R "ls -p $apex_dir" "$SYSTEM_IMAGE" >> ril-audit/system-apex-list.txt 2>&1 || true
+          done
           : > ril-audit/runtime-apex-extract-map.txt
-          RUNTIME_APEX_PATH="$(grep -E '/com\.android\.runtime[^/]*/' ril-audit/system-apex-list.txt | sed -E 's#^.*(/(apex|system/apex)/com\.android\.runtime[^/]*)/.*#\1#' | head -n1 || true)"
-          RUNTIME_APEX="${RUNTIME_APEX_PATH##*/}"
-          if [ -n "$RUNTIME_APEX" ]; then
-            debugfs -R "dump $RUNTIME_APEX_PATH /tmp/$RUNTIME_APEX" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
-            if [ -s "/tmp/$RUNTIME_APEX" ]; then
-              unzip -p "/tmp/$RUNTIME_APEX" apex_payload.img > /tmp/runtime-apex-payload.img 2>/dev/null || true
-              if [ -s /tmp/runtime-apex-payload.img ]; then
-                file /tmp/runtime-apex-payload.img | tee ril-audit/runtime-apex-image-type.txt
-                RUNTIME_IMAGE=/tmp/runtime-apex-payload.img
-                if file "$RUNTIME_IMAGE" | grep -qi 'Android sparse image'; then
-                  simg2img "$RUNTIME_IMAGE" /tmp/runtime-apex-payload.raw.img
-                  RUNTIME_IMAGE=/tmp/runtime-apex-payload.raw.img
-                fi
-                debugfs -R "stats" "$RUNTIME_IMAGE" > ril-audit/runtime-apex-fs-stats.txt 2>&1 || true
-                debugfs -R "ls -p /bin" "$RUNTIME_IMAGE" > ril-audit/runtime-apex-bin-list.txt 2>&1 || true
-                debugfs -R "ls -p /lib64/bionic" "$RUNTIME_IMAGE" > ril-audit/runtime-apex-bionic-list.txt 2>&1 || true
-                mkdir -p ril-audit/runtime-apex
-                for path in /bin/linker64 /lib64/bionic/libc.so /lib64/bionic/libdl.so /lib64/bionic/libm.so /lib64/bionic/libc++.so; do
-                  dst="ril-audit/runtime-apex/$(basename "$path")"
-                  debugfs -R "cat $path" "$RUNTIME_IMAGE" > "$dst" 2>/dev/null || true
-                  if [ -s "$dst" ]; then
-                    echo "EXTRACTED_APEX $RUNTIME_APEX:$path" >> ril-audit/runtime-apex-extract-map.txt
-                  else
-                    rm -f "$dst"
-                    echo "NOT_FOUND_APEX $RUNTIME_APEX:$path" >> ril-audit/runtime-apex-extract-map.txt
-                  fi
-                done
+          RUNTIME_APEX_NAME="$(awk -F/ '$5 ~ /^com\.android\.runtime(@[^/]*)?\.apex$/ {print $5; exit}' ril-audit/system-apex-list.txt)"
+          RUNTIME_APEX_PATH=""
+          if [ -n "$RUNTIME_APEX_NAME" ]; then
+            if grep -q '^### /system/apex$' ril-audit/system-apex-list.txt; then
+              RUNTIME_APEX_PATH="/system/apex/$RUNTIME_APEX_NAME"
+            fi
+          fi
+          if [ -n "$RUNTIME_APEX_PATH" ]; then
+            debugfs -R "dump $RUNTIME_APEX_PATH /tmp/com.android.runtime.apex" "$SYSTEM_IMAGE" > ril-audit/runtime-apex-dump.log 2>&1 || true
+          fi
+          if [ -s /tmp/com.android.runtime.apex ]; then
+            echo "EXTRACTED $RUNTIME_APEX_PATH" | tee ril-audit/runtime-apex-extract-map.txt
+            unzip -l /tmp/com.android.runtime.apex > ril-audit/runtime-apex-archive-list.txt 2>&1 || true
+            unzip -p /tmp/com.android.runtime.apex apex_payload.img > /tmp/runtime-apex-payload.img 2>/dev/null || true
+            if [ -s /tmp/runtime-apex-payload.img ]; then
+              file /tmp/runtime-apex-payload.img | tee ril-audit/runtime-apex-image-type.txt
+              RUNTIME_IMAGE=/tmp/runtime-apex-payload.img
+              if file "$RUNTIME_IMAGE" | grep -qi 'Android sparse image'; then
+                simg2img "$RUNTIME_IMAGE" /tmp/runtime-apex-payload.raw.img
+                RUNTIME_IMAGE=/tmp/runtime-apex-payload.raw.img
               fi
+              debugfs -R "stats" "$RUNTIME_IMAGE" > ril-audit/runtime-apex-fs-stats.txt 2>&1 || true
+              debugfs -R "ls -p /bin" "$RUNTIME_IMAGE" > ril-audit/runtime-apex-bin-list.txt 2>&1 || true
+              debugfs -R "ls -p /lib64/bionic" "$RUNTIME_IMAGE" > ril-audit/runtime-apex-bionic-list.txt 2>&1 || true
+              mkdir -p ril-audit/runtime-apex
+              for path in /bin/linker64 /lib64/bionic/libc.so /lib64/bionic/libdl.so /lib64/bionic/libm.so /lib64/bionic/libc++.so; do
+                dst="ril-audit/runtime-apex/$(basename "$path")"
+                debugfs -R "dump $path $dst" "$RUNTIME_IMAGE" > /dev/null 2>&1 || debugfs -R "cat $path" "$RUNTIME_IMAGE" > "$dst" 2>/dev/null || true
+                if [ -s "$dst" ]; then
+                  echo "EXTRACTED_APEX $path" >> ril-audit/runtime-apex-extract-map.txt
+                else
+                  rm -f "$dst"
+                  echo "NOT_FOUND_APEX $path" >> ril-audit/runtime-apex-extract-map.txt
+                fi
+              done
+            else
+              echo "APEX archive found but apex_payload.img is absent" | tee ril-audit/runtime-apex-image-type.txt
             fi
           else
-            echo "No com.android.runtime APEX entry found in /system/apex inventory." | tee ril-audit/runtime-apex-image-type.txt
+            echo "No com.android.runtime*.apex file was found at /system/apex; inspect system-apex-list.txt and root symlink layout." | tee ril-audit/runtime-apex-image-type.txt
           fi
           mkdir -p ril-audit/system-runtime
           : > ril-audit/system-runtime-extract-map.txt
