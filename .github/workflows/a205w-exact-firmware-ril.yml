@@ -240,7 +240,40 @@ jobs:
           if [ -s "$VENDOR_IMAGE" ]; then
             debugfs -R "rdump /lib64 /tmp/a20-elf/vendor-lib64" "$VENDOR_IMAGE" >/tmp/a20-elf-vendor-rdump.log 2>&1 || true
           fi
-          mkdir -p ril-audit/system-init
+          mkdir -p ril-audit/system-init ril-audit/linkerconfig-inputs
+          # Capture the exact Android 11 linkerconfig inputs and startup contract.
+          # These are non-sensitive system/vendor metadata, not subscriber data.
+          : > ril-audit/linkerconfig-input-map.txt
+          for path in \
+            /system/etc/init/linkerconfig.rc \
+            /system/etc/init/early-init.rc \
+            /system/etc/public.libraries.txt \
+            /system/etc/linker.config.pb \
+            /system/build.prop \
+            /system/etc/vintf/manifest.xml \
+            /system/apex/com.android.vndk.current/apex_manifest.pb \
+            /system/apex/com.android.runtime/apex_manifest.pb \
+            /system/apex/com.android.i18n/apex_manifest.pb; do
+            dst="ril-audit/linkerconfig-inputs/$(echo "$path" | tr '/' '_')"
+            debugfs -R "dump $path $dst" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
+            if [ -s "$dst" ]; then
+              echo "EXTRACTED $path" >> ril-audit/linkerconfig-input-map.txt
+              if file "$dst" | grep -qE 'text|ASCII|Unicode'; then
+                echo "### $path" >> ril-audit/linkerconfig-inputs-summary.txt
+                grep -Ein 'linkerconfig|vndk|treble|apex|namespace|search.paths|permitted.paths' "$dst" >> ril-audit/linkerconfig-inputs-summary.txt || true
+              fi
+            else
+              rm -f "$dst"
+              echo "NOT_FOUND $path" >> ril-audit/linkerconfig-input-map.txt
+            fi
+          done
+          # Record only linker-related strings from the statically linked generator.
+          if debugfs -R "dump /system/bin/linkerconfig /tmp/a20-linkerconfig" "$SYSTEM_IMAGE" >/dev/null 2>&1 && [ -s /tmp/a20-linkerconfig ]; then
+            strings /tmp/a20-linkerconfig | grep -Ei 'VENDOR_VNDK_VERSION|PRODUCT_VNDK_VERSION|apex-info-list|linker.config|/linkerconfig|vndk|namespace' | sort -u > ril-audit/linkerconfig-generator-strings.txt || true
+          fi
+          # Extract the system init declaration directory listing to identify the
+          # exact linkerconfig service rc filename even if it is not linkerconfig.rc.
+          debugfs -R "ls -p /system/etc/init" "$SYSTEM_IMAGE" > ril-audit/system-init-dir-list.txt 2>&1 || true
           for path in /system/etc/init/hwservicemanager.rc /system/etc/init/servicemanager.rc /system/etc/vintf/manifest.xml; do
             dst="ril-audit/system-init/$(basename "$path")"
             debugfs -R "dump $path $dst" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
@@ -471,6 +504,11 @@ jobs:
             echo "## System init and VINTF directories"
             cat ril-audit/system-init-dir-list.txt ril-audit/system-vintf-dir-list.txt 2>/dev/null || true
             cat ril-audit/system-extraction-status.txt
+            echo
+            echo "## Exact Android 11 linkerconfig inputs"
+            cat ril-audit/linkerconfig-input-map.txt 2>/dev/null || true
+            cat ril-audit/linkerconfig-inputs-summary.txt 2>/dev/null || true
+            cat ril-audit/linkerconfig-generator-strings.txt 2>/dev/null || true
             echo
             echo "## Dynamic linker configuration"
             if [ -s ril-audit/system-runtime/ld.config.txt ]; then
