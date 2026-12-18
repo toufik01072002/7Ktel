@@ -599,3 +599,77 @@ The artifact confirms init declarations and metadata only. No service has
 been launched under Alpine, no Binder/HwBinder registration has been
 observed, and no physical modem, call, SMS, USSD, or LTE data operation
 has been tested.
+
+
+## Exact init-fragment and service dependency classification (artifact 17184900828)
+
+The extraction for commit `ef93f37660da8b782d70dbd93c4110eb078ffbfd`
+completed successfully. The artifact includes the actual system init fragments
+and vendor init metadata from the matching Android 11 AP.
+
+### Required for the first radio-service experiment
+
+- Android property service semantics and service supervision are required:
+  the vendor RIL init files rely on property triggers, Android users/groups,
+  service restart behavior, and `hwservicemanager.ready`.
+- `hwservicemanager` is required for the declared HIDL/HwBinder radio
+  interfaces. Its stock stanza is disabled until Android init starts it,
+  and it publishes readiness through `hwservicemanager.ready`.
+- `rild` with the exact `libsec-ril.so` path is the selected single RIL
+  owner for the initial single-slot experiment.
+- `cbd` is separately declared as `cpboot-daemon` with SS310 mode and
+  the platform radio-device path. Its exact startup prerequisites and
+  access permissions must be established before it can be launched.
+- `secril_config_svc NetworkConfig` and `SimConfig` are separate vendor
+  services. Their ELF dependencies are present in the inventory, but their
+  property/data inputs and startup ordering still need validation.
+- Android Radio and Samsung radio HIDL declarations use `hwbinder`.
+  The exact VINTF manifest declares Android Radio 1.4 slots 1/2,
+  Radio Config 1.1, Samsung ISehRadio 2.1 slots 1/2, and Samsung bridge
+  and channel interfaces.
+
+### Not part of the minimal first slice
+
+The exact system init files also declare or import factory diagnostics,
+SMD/DIAG daemons, ERIS, ethernet/USB DHCP helpers, and carrier/network
+helpers. The common RIL fragment imports `/init.rilmptcp.rc` and
+`/init.rilmcpsd.rc`; the exact contents and executable dependencies of
+those imported fragments are not included in the current extracted init
+set. These services must be individually classified before inclusion;
+they must not be started merely because they appear in stock init.
+
+The RIL common fragment also contains EFS path ownership/permission
+operations, SIM test-mode sysfs writes, and MVNO configuration copies.
+The vendor baseband fragment contains CPEFS mount/bind operations and
+EFS-related ownership actions. All such operations are explicitly outside
+the 7Ktel port. Do not translate them into OpenRC scripts, do not access
+those partitions or paths, and do not collect their contents.
+
+### ELF closure interpretation
+
+The recursive audit visited 85 ELF files and reports one unresolved
+basename, `libandroidicu.so`. The trace reaches the system-partition
+`libsqlite.so` and `libxml2.so` variants. The corresponding VNDK
+variants are also indexed and do not carry that dependency. This does not
+prove that `libandroidicu.so` is required by the selected vendor RIL
+namespace. The Android 11 generated linker namespace configuration is
+still unavailable, so the audit cannot select the correct variants yet.
+No placeholder ICU library or musl replacement is acceptable.
+
+The exact vendor properties confirm `ro.vndk.version=30`,
+`ro.radio.noril=no`, and the two Samsung RIL library paths. These values
+are inputs to namespace reconstruction, not the namespace configuration
+itself.
+
+### Gate before runtime assembly
+
+The next implementation must recover/derive the Android 11 vendor linker
+namespace from exact linkerconfig inputs, and separately inventory the
+kernel's active Binder/HwBinder support and required device nodes. It must
+also establish whether the imported `rilmptcp`/`rilmcpsd` fragments or
+their executables are required for the first modem-state registration.
+Until those gates are passed, no OpenRC service wrapper should launch
+`cbd`, `rild`, or `secril_config_svc`.
+
+This artifact is static firmware metadata only. No Android service,
+modem process, or physical radio operation has been run.
