@@ -4,9 +4,13 @@
 
 7Ktel is a standalone telephony and mobile-connectivity subsystem running
 natively in Alpine Linux on the Samsung Galaxy A20 SM-A205W (Exynos 7884B /
-7885 platform family). Android is fully shut down during this Alpine boot;
-Android RIL is not a runtime modem owner and no Android handover is part of
-the normal operating model.
+7885 platform family). The full Android framework, launcher, and Android user experience are not
+booted. Alpine remains the primary operating system. A minimal, device-matched
+Android compatibility userspace may run alongside Alpine solely to host the
+Samsung RIL, radio HIDL/HwBinder services, and the exact support daemons they
+require. In that model, the Samsung RIL stack owns modem IPC and 7Ktel acts as
+a typed client/bridge; a native 7Ktel transport must never compete for the same
+modem endpoints.
 
 The architecture is staged: protocol metadata can be parsed offline, but no
 live modem endpoint is used until the exact installed kernel transport and
