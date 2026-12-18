@@ -6,6 +6,7 @@ on:
       - feature/transport-core-v1
     paths:
       - .github/workflows/a205w-exact-firmware-ril.yml
+      - docs/A205W-RIL-RUNTIME-DEPENDENCIES.md
   workflow_run:
     workflows:
       - A205W vendor RIL analysis
@@ -267,5 +268,8 @@ jobs:
           path: |
             ril-audit/*.txt
             ril-audit/*.log
+            ril-audit/android-system-runtime-inventory.txt
+            ril-audit/system-extraction-status.txt
+            ril-audit/system-runtime-extract-map.txt
           if-no-files-found: warn
           retention-days: 30
