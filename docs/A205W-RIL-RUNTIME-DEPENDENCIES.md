@@ -193,3 +193,10 @@ yet sufficient to claim a bootable minimal Android compatibility userspace.
 No firmware binaries are published. The audit remains metadata-only and
 does not access EFS, SEC_EFS, CPEFS, modem NV, calibration, keys, or
 subscriber identifiers.
+
+
+## Exact Android 11 runtime APEX path correction
+
+The corrected filesystem inventory confirms that the system image is an ext4 filesystem expanded from Android sparse format. The root contains an `/apex` mount-point directory, while the Android system runtime uses symbolic links such as `/system/bin/linker64 -> /apex/com.android.runtime/bin/linker64` and `/system/lib64/libc.so -> /apex/com.android.runtime/lib64/bionic/libc.so`. The first APEX follow-up checked only one possible image path, so it did not yet establish the runtime APEX payload or the Bionic linker/libc files.
+
+The extraction workflow has now been corrected to inventory both `/apex` and `/system/apex`, resolve the exact `com.android.runtime` entry found in either location, and inspect its payload for `linker64`, `libc.so`, `libdl.so`, and `libm.so`. This is still an offline metadata/extraction task on the ephemeral GitHub runner. The APEX payload result is pending; no Android runtime has been assembled or launched, and no modem hardware operation has been attempted.
