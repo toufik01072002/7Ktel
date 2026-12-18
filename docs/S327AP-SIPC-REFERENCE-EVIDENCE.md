@@ -32,7 +32,22 @@ The same file declares `umts_ipc1` as another FMT misc device and configures the
 A second independent Universal7885 kernel tree contains a corresponding S327AP SIPC description:
 https://github.com/topser9/kernel_samsung_universal7885/blob/ae3bd5aef8fd81bff8c8807fa9a16ef47970b9c3/arch/arm64/boot/dts/exynos/modem-s327ap-sipc-pdata.dtsi
 
-## Interpretation — reference only, not yet A205W proof
+## A20 overlay inclusion confirmed in upstream kernel source
+
+A second file in the same Eureka-Kernel commit is:
+
+- `arch/arm64/boot/dts/exynos/dtbo/exynos7884B-a20_common.dtsi`
+- Source: https://github.com/eurekadevelopment/Eureka-Kernel/blob/e1b8464bb29ce5bcb9d52bfcfc71bc2563e12563/arch/arm64/boot/dts/exynos/dtbo/exynos7884B-a20_common.dtsi
+
+Its include list explicitly contains:
+
+`#include "modem-s327ap-sipc-pdata.dtsi"`
+
+This directly ties the S327AP SIPC description to the upstream A20 common Exynos7884B overlay, rather than only to the generic Universal7885 board. The A20 common overlay also carries A20-specific display and touchscreen configuration.
+
+The repository additionally has A20 Canada/single-related DTBO source files, but the exact production overlay selected by the SM-A205W firmware still needs confirmation against its shipped DTBO table and board revision.
+
+## Interpretation — strong A20-family reference, not yet exact firmware proof
 
 This is strong evidence that the S327AP family uses Samsung SIPC 5.0 over shared-memory IPC in Universal7885-derived configurations, with FMT misc endpoints and rmnet network endpoints.
 
