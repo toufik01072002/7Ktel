@@ -79,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           samloader download -m SM-A205W -r SOL --version "$FIRMWARE_VERSION" --select csc --threads 8 --out-dir firmware
-          find firmware -maxdepth 1 -type f -name 'CSC_*.tar.md5' -printf '%f %s bytes\\n' | tee ril-audit/csc-files.txt
+          find firmware -maxdepth 1 -type f -name 'CSC_*.tar.md5' -print | tee ril-audit/csc-files.txt
           CSC_TAR="$(find firmware -maxdepth 1 -type f -name 'CSC_*.tar.md5' | head -n1)"
           if [ -z "$CSC_TAR" ]; then
             echo "No CSC archive returned; product VNDK properties remain unavailable." | tee ril-audit/product-runtime-status.txt
@@ -660,6 +660,9 @@ jobs:
                 grep -Ein 'rild|radio|binder|hwbinder|vndbinder|secril|rilpath|namespace|search.paths|permitted.paths|vendor' "$f" || true
               fi
             done
+            echo
+            echo "## Exact product VNDK inputs from CSC"
+            cat ril-audit/product-runtime-status.txt ril-audit/product-vndk-input-map.txt ril-audit/product-vndk-inputs-summary.txt 2>/dev/null || true
             echo
             echo "## Kernel runtime prerequisites"
             echo "Binder/HwBinder device nodes, binderfs mount, active Eureka .config, and service registration still require target-device validation."
