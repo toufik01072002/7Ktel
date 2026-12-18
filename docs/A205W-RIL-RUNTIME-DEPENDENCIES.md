@@ -282,3 +282,59 @@ every transitive dependency, linker namespace, service implementation,
 property/init dependency, or runtime registration is satisfied. No minimal
 Android compatibility runtime has been assembled or launched, and no
 physical modem, call, SMS, USSD, or LTE data operation has been tested.
+
+
+## Direct dependency inventory and next runtime gate (artifact 17183373368)
+
+The exact AP extraction artifact for workflow run `50198557572` contains
+the VNDK Radio HIDL ELF audit. Each of the nine Radio HIDL interface files
+listed below is present as an ARM64 ELF shared object in
+`/system/apex/com.android.vndk.current/lib64`:
+
+- `android.hardware.radio@1.0.so` through `android.hardware.radio@1.4.so`;
+- `android.hardware.radio.config@1.0.so` through `@1.2.so`;
+- `android.hardware.radio.deprecated@1.0.so`.
+
+Their `DT_NEEDED` entries were read with `readelf -d`. The interface
+libraries depend on the expected HIDL base, Android logging/utilities,
+C++ runtime and Bionic libraries; Radio 1.4 additionally needs
+`android.hidl.safe_union@1.0.so`. The VNDK APEX also contains
+`libbinder.so` and `libhidlbase.so`; it does not contain
+`libhwbinder.so` or `libhidltransport.so` at that directory. Those
+Samsung runtime libraries are inventoried separately in vendor/system
+locations.
+
+A name-level cross-check of the direct `DT_NEEDED` entries in the extracted
+RIL executables and libraries found 37 distinct dependency names and matched
+all 37 against the combined system, vendor and VNDK inventory lists. This is
+only a presence check by basename. It is not yet a recursive ELF closure,
+does not prove that the dynamic linker selects the correct copy, and does not
+validate symbol-version compatibility or Android linker namespaces.
+
+The linker configuration is generated under the root `/linkerconfig`
+directory by Android's `linkerconfig` service at boot; the raw image's
+`/linkerconfig` directory was empty in the captured static filesystem view.
+The previous extraction queried only a few legacy `ld.config` paths and
+did not establish the final runtime namespace configuration. The system
+image does contain `/system/bin/linkerconfig`,
+`/system/bin/hwservicemanager`, and `/system/bin/servicemanager`;
+the vendor image contains `/bin/vndservicemanager` and
+`/bin/secril_config_svc`. Their init declarations, VINTF configuration,
+and ELF dependencies must be correlated before launching any service.
+
+Commit `1815b44083bb865b5f89ecb28ea510c3df3eb7f3` extends the exact firmware
+workflow to inventory these service managers, linkerconfig, system init
+and VINTF directories, and candidate generated linker configuration paths.
+It also corrects the direct-dependency classifier so VNDK APEX libraries
+are not falsely reported as unresolved. The workflow retains text metadata
+only; extracted proprietary executables and libraries remain transient on
+the GitHub runner.
+
+The next implementation gate is a recursive dependency and service-start
+map for `linkerconfig`, `hwservicemanager`, `servicemanager`,
+`vndservicemanager`, `rild`, and Samsung's RIL/HIDL libraries. Only after
+that map can we define the smallest compatible Android runtime layer for
+Alpine. Do not start `rild` yet: service registration, Binder/HwBinder
+device availability, linker namespaces, Android properties, SELinux
+permissions, and modem IPC ownership are not validated. No radio or LTE
+hardware operation has been performed.
