@@ -192,3 +192,22 @@ A separate source audit of the user's Eureka kernel branch `R24U` found the matc
 Source: [Eureka-Kernel R24U modem-s327ap-sipc-pdata.dtsi](https://github.com/toufik01072002/Eureka-Kernel/blob/R24U/arch/arm64/boot/dts/exynos/dtb/modem-s327ap-sipc-pdata.dtsi).
 
 This materially narrows the kernel-side transport: the R24U platform description is SIPC5 over shared memory with SBD-IPC, not a generic serial AT modem. It supports investigating the kernel's SBD-IPC queues and the `umts_ipc0` misc endpoint as the RIL FMT path. However, this DTS is platform source, not a dump of the exact live A205W DTB, and it does not resolve the RIL's CPEFS-selected `ModemIntfType` or prove which userspace `IoChannel` implementation is instantiated. No production write path is enabled by this finding.
+
+
+### R24U kernel FMT/SBD read-write path
+
+The R24U kernel implementation was then traced in `drivers/misc/modem_v1/modem_io_device.c`, `link_device_shmem.c`, and `link_device_memory_sbd.c`:
+
+- `misc_open()` binds the opened misc IO device and calls the link device's `init_comm`.
+- `misc_write()` copies the userspace IPC payload into an skb. For an IO device with `link_header=true`, it constructs the SIPC5 link header in the kernel, then calls `ld->send()`.
+- The same source initializes `iod->sbd_ipc` from `ATTR_SBD_IPC`; the S327AP platform data marks `umts_ipc0` with this attribute.
+- The shared-memory link initializes SBD rings and moves IPC skbs through those rings. The receive path dequeues frames into the IO device RX queue; `misc_read()` returns those userspace IPC frames, with a 100 ms wait timeout.
+- Thus, for this kernel configuration, the RIL's 9-byte/8-byte protocol payload must be written as the userspace IPC message to the FMT misc endpoint; the kernel is responsible for SIPC5 link framing and SBD ring transport. Do not manually prepend a second SIPC5 link header to that payload.
+
+Source files in the user's kernel tree:
+- [modem_io_device.c](https://github.com/toufik01072002/Eureka-Kernel/blob/R24U/drivers/misc/modem_v1/modem_io_device.c)
+- [link_device_shmem.c](https://github.com/toufik01072002/Eureka-Kernel/blob/R24U/drivers/misc/modem_v1/link_device_shmem.c)
+- [link_device_memory_sbd.c](https://github.com/toufik01072002/Eureka-Kernel/blob/R24U/drivers/misc/modem_v1/link_device_memory_sbd.c)
+- [sbd.h](https://github.com/toufik01072002/Eureka-Kernel/blob/R24U/drivers/misc/modem_v1/include/sbd.h)
+
+This is source-level evidence for the kernel endpoint and framing path. It does not prove that Alpine currently has the same active driver configuration, that the CP is online, or that the RIL's CPEFS configuration selects `DevIoctlIoChannel`. The production controller remains disabled until the selected userspace channel and the full modem response/PDP state machine are established.
