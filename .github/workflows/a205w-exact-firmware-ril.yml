@@ -1,6 +1,11 @@
 name: Extract exact SM-A205W Android 11 RIL
 
 on:
+  push:
+    branches:
+      - feature/transport-core-v1
+    paths:
+      - .github/workflows/a205w-exact-firmware-ril.yml
   workflow_run:
     workflows:
       - A205W vendor RIL analysis
