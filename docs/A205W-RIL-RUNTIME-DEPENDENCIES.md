@@ -433,3 +433,32 @@ establish that Binder/HwBinder devices are mounted, that Android property
 services are available, that vendor services register successfully, or
 that the modem responds. No RIL process was started and no real radio,
 call, SMS, USSD, or LTE data test was performed.
+
+
+## Correction after exact i18n APEX artifact (commit 843821e)
+
+The follow-up artifact does **not** contain `/system/apex/com.android.i18n/lib64`.
+The i18n APEX directory in this image contains only its manifest, public key,
+and `etc` directory. Consequently `libandroidicu.so` remains unresolved
+by the current offline ELF inventory. It is incorrect to claim that adding
+the i18n APEX directory resolved it. The next investigation must inspect
+the i18n APEX payload/activation layout and all relevant system/vendor
+library locations before deciding whether the dependency is missing or
+provided by an activated APEX mount. No placeholder library or musl shim
+will be substituted for Android ICU.
+
+The artifact's recursive scan visited 85 ELF files across 1,411 indexed
+candidates. All direct RIL/HIDL dependencies shown in the report were
+matched, but the traversal still has one unresolved SONAME basename:
+`libandroidicu.so`. This remains a static basename scan, not a linker
+namespace or runtime-load validation.
+
+## Transport validation runner correction
+
+The native Transport Core job failed before checkout because the hosted
+Ubuntu 26.04 image's unrelated Microsoft APT source returned HTTP 403.
+The Alpine aarch64 build in the same run succeeded. The workflow now
+comments out only source entries referencing `packages.microsoft.com`
+before updating APT, then installs the SDL development packages and runs
+the native test suite. This changes CI runner setup only; it does not
+change product runtime behavior.
