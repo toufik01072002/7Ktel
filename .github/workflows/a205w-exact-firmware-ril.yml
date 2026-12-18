@@ -66,7 +66,7 @@ jobs:
             --select ap --threads 8 --out-dir firmware
           find firmware -maxdepth 1 -type f -printf '%f %s bytes\n' | tee ril-audit/ap-files.txt
 
-      - name: Extract vendor RIL from exact AP firmware
+      - name: Extract radio runtime inventory from exact AP firmware
         shell: bash
         run: |
           set -euo pipefail
@@ -95,33 +95,96 @@ jobs:
           else
             IMAGE=/tmp/vendor.img
           fi
-          debugfs -R "dump /lib64/libsec-ril.so ril-audit/extracted/libsec-ril.so" "$IMAGE" 2>&1 | tee ril-audit/extract-lib64.log
-          debugfs -R "dump /lib/libsec-ril.so ril-audit/extracted/libsec-ril32.so" "$IMAGE" 2>&1 | tee ril-audit/extract-lib32.log || true
-          for f in \
+          debugfs -R "ls -p /bin" "$IMAGE" > ril-audit/vendor-bin-list.txt 2>&1 || true
+          debugfs -R "ls -p /bin/hw" "$IMAGE" > ril-audit/vendor-bin-hw-list.txt 2>&1 || true
+          debugfs -R "ls -p /lib64" "$IMAGE" > ril-audit/vendor-lib64-list.txt 2>&1 || true
+          debugfs -R "ls -p /etc/init" "$IMAGE" > ril-audit/vendor-init-list.txt 2>&1 || true
+          extract_one() {
+            src="$1"
+            dst="ril-audit/extracted/$(basename "$src")"
+            log="ril-audit/extracted/$(basename "$src").extract.log"
+            debugfs -R "dump $src $dst" "$IMAGE" > "$log" 2>&1 || true
+            if [ ! -s "$dst" ]; then
+              rm -f "$dst"
+              printf 'NOT_FOUND %s\n' "$src" >> ril-audit/extraction-missing.txt
+            else
+              printf 'EXTRACTED %s\n' "$src" >> ril-audit/extraction-map.txt
+            fi
+          }
+          : > ril-audit/extraction-map.txt
+          : > ril-audit/extraction-missing.txt
+          for path in \
+            /bin/hw/rild \
+            /bin/cbd \
+            /lib64/libsec-ril.so \
+            /lib64/libsec-ril-dsds.so \
+            /lib64/libsecril-client.so \
+            /lib64/libril.so \
+            /lib64/vendor.samsung.hardware.radio.bridge@2.0.so \
+            /lib64/vendor.samsung.hardware.radio.channel@2.0.so \
             /etc/init/init.vendor.rilchip.rc \
             /etc/init/init.vendor.rilcommon.rc \
             /etc/init/init.baseband.rc \
+            /etc/vintf/manifest.xml \
+            /etc/ld.config.txt \
             /build.prop; do
-            name="$(basename "$f")"
-            debugfs -R "dump $f ril-audit/extracted/$name" "$IMAGE" 2>&1 || true
+            extract_one "$path"
           done
-          sha256sum ril-audit/extracted/* 2>/dev/null | tee ril-audit/extracted-sha256.txt
-          file ril-audit/extracted/* 2>/dev/null | tee ril-audit/extracted-file-types.txt
-
-      - name: Analyze exact A205W RIL
-        shell: bash
-        run: |
-          set -euo pipefail
-          for binary in ril-audit/extracted/libsec-ril.so ril-audit/extracted/libsec-ril32.so; do
-            [ -f "$binary" ] || continue
+          : > ril-audit/elf-dependencies.txt
+          : > ril-audit/elf-symbols.txt
+          : > ril-audit/elf-file-types.txt
+          while IFS= read -r binary; do
+            [ -s "$binary" ] || continue
             {
               echo "## $binary"
               file "$binary"
-              readelf -h "$binary"
-              readelf -Ws "$binary" | c++filt | grep -Ei 'DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|SetMobileDataSetting|ActivatePdpContext|IpcTxSetMobileDataSetting|CreateIoChannel|SockMHIIoChannel|SockPhonetIoChannel|DevIoctlIoChannel' || true
-              strings -a "$binary" | grep -Ei 'SetupDataCall|DeactivateDataCall|SetAllowData|InitialAttachApn|SockMHI|SockPhonet|DevIoctl|umts_ipc|rmnet|pdpContextTable|SIPC|PHONET' | sort -u || true
-            } | tee -a ril-audit/exact-a205w-ril-symbols.txt
-          done
+              readelf -h "$binary" 2>&1 | grep -E 'Class:|Data:|Machine:|Flags:' || true
+              readelf -d "$binary" 2>&1 | grep -E 'NEEDED|SONAME|RPATH|RUNPATH' || true
+            } >> ril-audit/elf-dependencies.txt
+            file "$binary" >> ril-audit/elf-file-types.txt
+            readelf -Ws "$binary" 2>/dev/null | c++filt |
+              grep -Ei 'RIL_Init|RIL_register|DoSetupDataCall|DoDeactivateDataCall|DoSetAllowData|DoSetInitialAttachApn|DoAttach|DoDetach|OnPsAttachDone|OnPsDetachDone|OnPsStateChanged|SetMobileDataSetting|CreateIoChannel|SockMHIIoChannel|SockPhonetIoChannel|DevIoctlIoChannel' \
+              >> ril-audit/elf-symbols.txt || true
+          done < <(find ril-audit/extracted -maxdepth 1 -type f ! -name '*.log' -print | sort)
+          sha256sum ril-audit/extracted/* 2>/dev/null | tee ril-audit/extracted-sha256.txt
+          echo "Only text metadata is uploaded; extracted proprietary binaries remain in the ephemeral runner."
+
+      - name: Analyze exact A205W RIL and runtime prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "# Exact SM-A205W A205WVLSCCWD1 runtime inventory"
+            echo "Firmware: \${{ steps.firmware.outputs.version }}"
+            echo
+            cat ril-audit/extraction-map.txt
+            cat ril-audit/extraction-missing.txt
+            echo
+            echo "## ELF dependency closure"
+            cat ril-audit/elf-dependencies.txt
+            echo
+            echo "## Relevant RIL symbols"
+            cat ril-audit/elf-symbols.txt
+            echo
+            echo "## Vendor init service declarations"
+            for f in ril-audit/extracted/init.vendor.rilchip.rc ril-audit/extracted/init.vendor.rilcommon.rc ril-audit/extracted/init.baseband.rc; do
+              if [ -s "$f" ]; then
+                echo "### $f"
+                grep -Ein 'service |interface |class |user |group |capabilities|disabled|oneshot|rild|cbd|modem|ipc|sipc|binder|property|rmnet|multipdp|secradio' "$f" || true
+              fi
+            done
+            echo
+            echo "## Vendor property and VINTF references"
+            for f in ril-audit/extracted/build.prop ril-audit/extracted/manifest.xml ril-audit/extracted/ld.config.txt; do
+              if [ -s "$f" ]; then
+                echo "### $f"
+                grep -Ein 'rild|radio|binder|hwbinder|vndbinder|secril|rilpath|namespace|search.paths|permitted.paths|vendor' "$f" || true
+              fi
+            done
+            echo
+            echo "## Kernel runtime prerequisites"
+            echo "Binder/HwBinder device nodes, binderfs mount, active Eureka .config, and service registration still require target-device validation."
+          } | tee ril-audit/exact-a205w-runtime-inventory.txt
 
       - name: Upload exact A205W RIL evidence
         if: always()
