@@ -271,7 +271,7 @@ jobs:
                 echo "NOT_FOUND_EXPANDED_APEX $RUNTIME_APEX_DIR/$path" >> ril-audit/runtime-apex-extract-map.txt
               fi
             done
-            echo "No apex_payload.img; inspected expanded directory layout." | tee ril-audit/runtime-apex-image-type.txt
+            echo "No apex_payload.img; inspected expanded directory layout." | tee -a ril-audit/runtime-apex-image-type.txt
           else
             echo "No runtime APEX directory with payload or runtime files was found; inspect system-apex-list.txt." | tee ril-audit/runtime-apex-image-type.txt
             for candidate in /system/apex/com.android.runtime /system/apex/com.android.runtime.release; do
