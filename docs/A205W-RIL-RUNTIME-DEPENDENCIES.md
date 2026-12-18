@@ -497,3 +497,42 @@ selected library variants. Do not add a fake `libandroidicu.so`, copy
 a different Android release's ICU library, or substitute Alpine musl.
 The RIL remains unlaunched; Binder/HwBinder runtime setup and live device
 validation are still outstanding.
+
+
+## Android 11 linkerconfig audit: exact firmware result (run 50200575938)
+
+The exact AP/system extraction now confirms the Android 11 linkerconfig
+mechanism and its limits:
+
+- `/system/bin/linkerconfig` is present. Its embedded strings identify
+  vendor/product VNDK version inputs, VNDK core and same-process library
+  lists, APEX information, and vendor/ODM VNDK search roots.
+- The exact system image has a `/linkerconfig` directory, but it is empty
+  in the offline image. No static `ld.config*.txt` was found at the
+  inspected system paths.
+- The probed optional files `/system/etc/init/linkerconfig.rc`,
+  `/system/etc/init/early-init.rc`, and
+  `/system/etc/linker.config.pb` are absent. The public library list,
+  system build properties, VINTF manifest, and runtime/VNDK/i18n APEX
+  manifests were extracted.
+- The system build properties confirm `ro.treble.enabled=true`. The
+  linkerconfig executable contains the strings `PRODUCT_VNDK_VERSION`,
+  `VENDOR_VNDK_VERSION`, `ro.product.vndk.version`, and
+  `ro.vndk.version`; these strings alone do not establish the effective
+  runtime property values or generated namespace paths.
+- The exact runtime APEX symlinks resolve the system linker and Bionic
+  `libc`, `libdl`, and `libm` to
+  `/apex/com.android.runtime`. The exact vendor RIL DT_NEEDED inventory
+  resolves the Android Radio HIDL dependencies from the VNDK APEX and
+  Samsung-specific libraries from the vendor image. This is a basename
+  inventory, not yet a namespace-accurate loader proof.
+
+Therefore the vendor namespace is **not yet reconstructed**. We must not
+invent `search.paths` or `permitted.paths`, treat the empty offline
+`/linkerconfig` as a runtime config, or claim a complete loadable closure.
+The next audit must correlate the exact vendor VNDK properties, vendor
+service startup declarations, APEX activation state, and Android 11
+linkerconfig generation model. Only after that static contract is
+reproduced should a minimal Bionic/HwBinder runtime be assembled. No
+Android service or modem process has been launched, and no physical
+telephony or LTE data test has occurred.
