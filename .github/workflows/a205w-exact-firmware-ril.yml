@@ -155,7 +155,7 @@ jobs:
           set -euo pipefail
           {
             echo "# Exact SM-A205W A205WVLSCCWD1 runtime inventory"
-            echo "Firmware: \${{ steps.firmware.outputs.version }}"
+            echo "Firmware version:"; cat ril-audit/resolved-version.txt
             echo
             cat ril-audit/extraction-map.txt
             cat ril-audit/extraction-missing.txt
