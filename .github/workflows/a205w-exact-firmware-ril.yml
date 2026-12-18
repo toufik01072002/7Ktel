@@ -702,6 +702,47 @@ jobs:
             echo "Binder/HwBinder device nodes, binderfs mount, active Eureka .config, and service registration still require target-device validation."
           } | tee ril-audit/exact-a205w-runtime-inventory.txt
 
+      - name: Resolve exact RIL runtime blockers and linker paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT=ril-audit/runtime-blocker-resolution.txt
+          : > "$OUT"
+          {
+            echo "# Exact Android 11 RIL runtime blocker resolution"
+            echo "## Product VNDK property"
+            if grep -q '^ro[.]product[.]vndk[.]version=' ril-audit/product-vndk-properties.txt 2>/dev/null; then
+              grep '^ro[.]product[.]vndk[.]version=' ril-audit/product-vndk-properties.txt
+            else
+              echo "ABSENT_FROM_EXTRACTED_PRODUCT_BUILD_PROP"
+              echo "Product image has /build.prop and /etc/init/init.rc, but no product /etc/vintf/manifest.xml or /apex directory."
+            fi
+            echo "## Vendor VNDK and VNDK APEX identity"
+            grep -E 'ro[.]vndk[.]version=|ro[.]radio[.]noril=' ril-audit/vendor-linkerconfig-inputs-summary.txt || true
+            cat ril-audit/linkerconfig-apex-manifest-summary.txt
+            echo "## Runtime APEX linker and libc++ symlink metadata"
+            for p in /system/apex/com.android.runtime/lib64/libc++.so /system/apex/com.android.runtime/lib64/bionic/libc++.so /system/apex/com.android.runtime/lib64/ld-android.so /system/apex/com.android.runtime/lib64/bionic/libc.so /system/apex/com.android.runtime/bin/linker64; do
+              echo "### $p"
+              debugfs -R "stat $p" /tmp/system.raw.img 2>&1 || true
+            done
+            echo "## libandroidicu candidate locations"
+            for p in /system/lib64/libandroidicu.so /system/apex/com.android.i18n/lib64/libandroidicu.so /system/apex/com.android.i18n/lib64/bionic/libandroidicu.so /system/apex/com.android.runtime/lib64/libandroidicu.so /lib64/libandroidicu.so; do
+              echo "### $p"
+              debugfs -R "stat $p" /tmp/system.raw.img 2>&1 || true
+              if [ -s /tmp/vendor.raw.img ]; then debugfs -R "stat $p" /tmp/vendor.raw.img 2>&1 || true; fi
+            done
+            echo "## Closure interpretation"
+            echo "The recursive DT_NEEDED report indexes system, VNDK, runtime, i18n and vendor ELF candidates by basename. It is an inventory, not a namespace-correct linker closure; duplicate SONAMEs are intentionally retained."
+            echo "Any UNRESOLVED libandroidicu.so must be resolved against the exact Android linker namespace and symlink/APEX layout before treating it as a hard blocker."
+            echo "## Confirmed radio startup contract"
+            grep -E 'service ril-daemon|service ril-daemon1|service cpboot-daemon|service network_config|service sim_config|vendor[.]sec[.]rild[.]libpath|ro[.]radio[.]noril|ro[.]vndk[.]version' ril-audit/vendor-linkerconfig-inputs-summary.txt || true
+            echo "## Radio HIDL transport declarations"
+            grep -E '<name>android[.]hardware[.]radio|<name>vendor[.]samsung[.]hardware[.]radio|<transport>hwbinder</transport>|<fqname>@1[.]4::IRadio|<fqname>@2[.]1::ISehRadio' ril-audit/vendor-linkerconfig-inputs-summary.txt | sort -u || true
+            echo "## Explicit non-validation boundary"
+            echo "No RIL process was executed; no Binder/HwBinder service was started; no modem IPC, SIM, call, SMS, or packet-data operation was performed."
+          } | tee "$OUT"
+          cat "$OUT" >> ril-audit/exact-a205w-runtime-inventory.txt
+
       - name: Upload exact A205W RIL evidence
         if: always()
         uses: actions/upload-artifact@v4
