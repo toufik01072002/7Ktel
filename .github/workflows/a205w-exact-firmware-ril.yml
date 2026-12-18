@@ -192,8 +192,11 @@ jobs:
           # and the VNDK APEX instead of assuming /system/system_ext.
           for dir in \
             /system_ext /system_ext/lib64 \
+            /system/system_ext /system/system_ext/lib64 \
             /product /product/lib64 /product/lib64/hw \
+            /system/product /system/product/lib64 /system/product/lib64/hw \
             /odm /odm/lib64 /odm/lib64/hw \
+            /system/odm /system/odm/lib64 /system/odm/lib64/hw \
             /system/lib64/hw /system/lib64/vndk /system/lib64/vndk-sp \
             /system/lib64/vndk-29 /system/lib64/vndk-sp-29 \
             /system/apex/com.android.vndk.current \
@@ -203,7 +206,7 @@ jobs:
             safe="$(echo "$dir" | tr '/' '_')"
             debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" > "ril-audit/system-subdir-${safe}.txt" 2>&1 || true
           done
-          for path in /system_ext /product /odm /linkerconfig /system/linkerconfig /system/etc/ld.config.txt /system/etc/ld.config.29.txt; do
+          for path in /system_ext /system/system_ext /product /system/product /odm /system/odm /linkerconfig /system/linkerconfig /system/etc/ld.config.txt /system/etc/ld.config.29.txt; do
             safe="$(echo "$path" | tr '/' '_')"
             debugfs -R "stat $path" "$SYSTEM_IMAGE" > "ril-audit/system-path-${safe}-stat.txt" 2>&1 || true
           done
@@ -297,6 +300,33 @@ jobs:
           fi
           mkdir -p ril-audit/system-runtime
           : > ril-audit/system-runtime-extract-map.txt
+          : > ril-audit/vndk-radio-elf-audit.txt
+          # Android 11 VNDK APEX: audit the exact Radio HIDL DT_NEEDED closure.
+          VNDK_LIBDIR=/system/apex/com.android.vndk.current/lib64
+          for dep in \
+            android.hardware.radio@1.0.so \
+            android.hardware.radio@1.1.so \
+            android.hardware.radio@1.2.so \
+            android.hardware.radio@1.3.so \
+            android.hardware.radio@1.4.so \
+            android.hardware.radio.config@1.0.so \
+            android.hardware.radio.config@1.1.so \
+            android.hardware.radio.config@1.2.so \
+            android.hardware.radio.deprecated@1.0.so \
+            libhidlbase.so libhidltransport.so libhwbinder.so libbinder.so; do
+            dst="ril-audit/system-runtime/vndk-$dep"
+            if debugfs -R "dump $VNDK_LIBDIR/$dep $dst" "$SYSTEM_IMAGE" >/dev/null 2>&1 && [ -s "$dst" ]; then
+              {
+                echo "PRESENT $VNDK_LIBDIR/$dep"
+                file "$dst"
+                readelf -d "$dst" 2>&1 | grep -E 'NEEDED|SONAME' || true
+              } >> ril-audit/vndk-radio-elf-audit.txt
+              rm -f "$dst"
+            else
+              rm -f "$dst"
+              echo "NOT_FOUND $VNDK_LIBDIR/$dep" >> ril-audit/vndk-radio-elf-audit.txt
+            fi
+          done
           : > ril-audit/system-runtime-symlinks.txt
           # Record symlink metadata before resolving Android 11 linker/APEX paths.
           for path in /system/bin/linker64 /system/lib64/libc.so /system/lib64/libdl.so /system/lib64/libm.so; do
@@ -344,6 +374,9 @@ jobs:
             else
               echo "No expected linker config path extracted; inspect system-etc-list.txt."
             fi
+            echo
+            echo "## VNDK APEX Radio/HwBinder ELF audit"
+            cat ril-audit/vndk-radio-elf-audit.txt
             echo
             echo "## Extracted runtime file map"
             cat ril-audit/system-runtime-extract-map.txt
