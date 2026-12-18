@@ -61,3 +61,74 @@ No Android compatibility container, Binder service, vendor RIL process, or real 
 The public Eureka-Kernel repository used by this project exposes `arch/arm64/configs/exynos7885-a20_defconfig` and `arch/arm64/configs/full/exynos7885-a20_defconfig` on branch R24U. Both enable `CONFIG_ANDROID=y` and `CONFIG_ANDROID_BINDER_IPC=y`; the full config additionally enables `CONFIG_ANDROID_BINDERFS=y` and sets `CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"`. The same full defconfig enables the Samsung modem-side options `CONFIG_MCU_IPC`, `CONFIG_SHM_IPC`, `CONFIG_SEC_SIPC_MODEM_IF`, `CONFIG_SEC_MODEM_SS310AP`, and `CONFIG_UMTS_MODEM_SS310AP`.
 
 This is strong evidence that the R24U source configuration already contains the kernel facilities needed to investigate a Binder/HwBinder compatibility runtime, and the device-specific modem driver stack. It is not yet proof of the exact running kernel's active `.config`, binder device nodes, binderfs mount, or successful userspace service registration. Verify the built artifact/config and live Alpine nodes before runtime launch. No kernel patch is justified by the source audit alone.
+
+
+## Exact SM-A205W Android 11 firmware findings (A205WVLSCCWD1)
+
+The exact AP component was resolved from Samsung FUS for model \`SM-A205W\`,
+region \`SOL\`, firmware
+\`A205WVLSCCWD1/A205WOYVCCWD1/A205WVLSCCWD1/A205WVLSCCWD1\`.
+The vendor build fingerprint identifies \`samsung/a20cs/a20\`, Android 11
+(\`RP1A.200720.012\`, SDK 30), incremental \`A205WVLSCCWD1\`.
+This replaces older public-tree-only evidence for the components listed here.
+
+The exact vendor image contains these ARM64 ELF components:
+
+- \`/vendor/bin/hw/rild\`
+- \`/vendor/bin/cbd\`
+- \`/vendor/lib64/libsec-ril.so\`
+- \`/vendor/lib64/libsec-ril-dsds.so\`
+- \`/vendor/lib64/libril.so\`
+- \`/vendor/lib64/libsecril-client.so\`
+- Samsung radio bridge and channel HIDL libraries.
+
+The exact \`init.vendor.rilchip.rc\` declares \`ril-daemon\` and a second
+\`ril-daemon1\` (\`rild -c 2\`), both under Android user \`radio\`. The exact
+\`init.baseband.rc\` declares \`cpboot-daemon\` using \`cbd\` in SS310
+platform mode and configures RPS for \`rmnet0\` through \`rmnet7\`. The exact
+VINTF manifest declares Android Radio \`@1.4::IRadio/slot1\` and \`slot2\`,
+Samsung \`@2.1::ISehRadio/slot1\` and \`slot2\`, plus Samsung radio bridge and
+channel services, all using \`hwbinder\`.
+
+The exact \`libsec-ril.so\` dependency list includes Android/Bionic libraries,
+HIDL/HwBinder libraries, standard Android radio HIDL interfaces through
+1.4, Samsung radio interfaces, and Samsung support libraries such as
+\`libengmode_client.so\`, \`libfloatingfeature.so\`,
+\`libsemnativecarrierfeature.so\`, and
+\`libprotobuf-cpp-full-3.9.1.so\`. The \`rild\` ELF interpreter is
+\`/system/bin/linker64\`. The exact vendor RIL therefore cannot be treated
+as a standalone musl executable.
+
+The exact \`libsec-ril.so\` symbol table includes
+\`DataCallManager::DoSetupDataCall\`, \`DoDeactivateDataCall\`,
+\`DoSetAllowData\`, \`DoSetMobileDataSetting\`,
+\`DoSetInitialAttachApn\`, \`DoAttach\`, \`DoDetach\`,
+\`IpcModem::SetMobileDataSetting\`, and
+\`IpcProtocol41Data::IpcTxSetMobileDataSetting(bool, bool)\`.
+The exact RIL exports \`RIL_Init\`. This is direct firmware evidence for
+using the Samsung RIL data-call manager rather than making 7Ktel send
+unverified Protocol 41 payloads itself.
+
+For the independent Alpine mobile-data switch, the preferred integration
+path is a typed request through the exact Android Radio HIDL/RIL service
+(\`setDataAllowed\` / its corresponding RIL request) and an asynchronous
+confirmed response. The private Samsung \`setMobileDataSetting(bool,bool)\`
+method is a distinct API with two boolean parameters whose independent
+semantics are not established; do not map the user-facing toggle to those
+booleans by guesswork. APN setup, PDP activation/deactivation, modem
+indications, and the \`rmnetN\` mapping must be handled through the RIL data
+call lifecycle and verified events.
+
+The AP package also contains a separate \`system.img.lz4\`. A follow-up
+GitHub Actions audit now extracts its text-only runtime inventory and checks
+system/vendor shared-library dependencies and linker configuration. Until
+that workflow completes, the full Bionic/HIDL dependency closure and
+namespace configuration remain pending. No proprietary binaries are
+published in artifacts.
+
+The exact \`cbd\` init declaration references the modem radio partition as a
+platform path. This is recorded only as service metadata: this project does
+not mount, inspect, write, repair, or alter radio, EFS, SEC_EFS, or CPEFS
+partitions. No firmware, calibration, key, certificate, or subscriber data
+is collected.
+
