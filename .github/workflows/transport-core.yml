@@ -17,7 +17,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install SDL development libraries
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libsdl2-dev libsdl2-ttf-dev
+        run: |
+          # The hosted Ubuntu image may contain a Microsoft package source that
+          # returns 403. It is unrelated to this build; disable only that source.
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            [ -f "$source" ] || continue
+            if grep -q "packages.microsoft.com" "$source"; then
+              sudo sed -i '/packages\.microsoft\.com/s/^/# disabled for 7Ktel validation: /' "$source"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libsdl2-dev libsdl2-ttf-dev
       - uses: actions/checkout@v4
       - name: Build and run complete test suite
         run: make clean check all
