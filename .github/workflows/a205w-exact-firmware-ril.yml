@@ -187,13 +187,30 @@ jobs:
           done
           debugfs -R "ls -p /system/lib64/vndk-29" "$SYSTEM_IMAGE" > ril-audit/system-vndk29-list.txt 2>&1 || true
           debugfs -R "ls -p /system/lib64/vndk-sp-29" "$SYSTEM_IMAGE" > ril-audit/system-vndk-sp29-list.txt 2>&1 || true
-          # Radio HIDL interface libraries may live outside the base /system/lib64.
-          for dir in /system/system_ext/lib64 /product/lib64 /odm/lib64 /system/lib64/hw /system/lib64/vndk-sp /system/lib64/vndk-sp-29; do
+          # Android 11 system image is rooted at /; /system_ext and /product
+          # may be top-level mount points or symlinks. Inspect both real root paths
+          # and the VNDK APEX instead of assuming /system/system_ext.
+          for dir in \
+            /system_ext /system_ext/lib64 \
+            /product /product/lib64 /product/lib64/hw \
+            /odm /odm/lib64 /odm/lib64/hw \
+            /system/lib64/hw /system/lib64/vndk /system/lib64/vndk-sp \
+            /system/lib64/vndk-29 /system/lib64/vndk-sp-29 \
+            /system/apex/com.android.vndk.current \
+            /system/apex/com.android.vndk.current/lib64 \
+            /system/apex/com.android.vndk.current/lib64/bionic \
+            /system/apex/com.android.vndk.current/lib64/vndk-sp; do
             safe="$(echo "$dir" | tr '/' '_')"
             debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" > "ril-audit/system-subdir-${safe}.txt" 2>&1 || true
           done
+          for path in /system_ext /product /odm /linkerconfig /system/linkerconfig /system/etc/ld.config.txt /system/etc/ld.config.29.txt; do
+            safe="$(echo "$path" | tr '/' '_')"
+            debugfs -R "stat $path" "$SYSTEM_IMAGE" > "ril-audit/system-path-${safe}-stat.txt" 2>&1 || true
+          done
           debugfs -R "ls -p /linkerconfig" "$SYSTEM_IMAGE" > ril-audit/linkerconfig-root-list.txt 2>&1 || true
           debugfs -R "ls -p /system/linkerconfig" "$SYSTEM_IMAGE" > ril-audit/linkerconfig-system-list.txt 2>&1 || true
+          debugfs -R "ls -p /system/etc" "$SYSTEM_IMAGE" > ril-audit/system-etc-system-list.txt 2>&1 || true
+          debugfs -R "ls -p /system/apex/com.android.vndk.current" "$SYSTEM_IMAGE" > ril-audit/vndk-apex-root-list.txt 2>&1 || true
           for dir in /bin /system/bin; do
             debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" >> ril-audit/system-bin-list.txt 2>&1 || true
           done
