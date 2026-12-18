@@ -9,6 +9,8 @@ on:
       - docs/A205W-VENDOR-RIL-AUDIT.md
       - docs/A205W-ANDROID11-RIL-FINDINGS.md
       - docs/EXYNOS-DATA-CONTROL.md
+      - docs/A205W-RIL-RUNTIME-DEPENDENCIES.md
+      - docs/ANDROID-COMPATIBILITY-PORT.md
   workflow_dispatch:
 
 permissions:
