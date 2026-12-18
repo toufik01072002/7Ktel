@@ -536,3 +536,66 @@ linkerconfig generation model. Only after that static contract is
 reproduced should a minimal Bionic/HwBinder runtime be assembled. No
 Android service or modem process has been launched, and no physical
 telephony or LTE data test has occurred.
+
+
+## Exact Android 11 RIL init contract (artifact 17184121382, commit 85e6121)
+
+The exact system init fragments have now been extracted from the matching
+SM-A205W Android 11 AP, rather than inferred from a public device tree.
+They refine the minimum service map:
+
+- Vendor `init.vendor.rilchip.rc` starts `ril-daemon` as
+  `/vendor/bin/hw/rild` and `ril-daemon1` as
+  `/vendor/bin/hw/rild -c 2`. Both run as Android user `radio`.
+  Vendor properties select `/vendor/lib64/libsec-ril.so` and
+  `/vendor/lib64/libsec-ril-dsds.so`.
+- Vendor `init.baseband.rc` starts `cpboot-daemon` with
+  `/vendor/bin/cbd -d -tss310 -bm -mm` and the platform radio-device
+  path. This is a separate modem boot service, not an optional library
+  dependency. The file also contains CPEFS mount actions and EFS-related
+  ownership/permission actions; those actions are explicitly excluded from
+  the Alpine port and must not be executed or reproduced.
+- Vendor `init.vendor.rilcommon.rc` creates
+  `/data/vendor/secradio` and declares two invocations of
+  `secril_config_svc`: `NetworkConfig` and `SimConfig`.
+- System `init.rilcommon.rc` imports `/init.rilmptcp.rc` and
+  `/init.rilmcpsd.rc`, defines supporting network/diagnostic services,
+  and configures radio-related Android properties. These imported files
+  and referenced executables still need exact presence/dependency checks;
+  do not silently omit them or translate the whole file into OpenRC.
+- System `init.rilchip.rc` contains SMD and DIAG service declarations,
+  while `init.rilepdg.rc` defines the ERIS service. They are candidates
+  for dependency classification, not automatic requirements for a first
+  radio-only milestone.
+- `hwservicemanager` and `servicemanager` are declared by system init.
+  The former is a critical service and restarts Android service classes;
+  the latter is also critical and manages Binder services. Their stock
+  init stanzas depend on Android init semantics and cannot be copied
+  verbatim into OpenRC.
+
+The exact vendor `default.prop` sets `ro.vndk.version=30` and
+`ro.radio.noril=no`. The exact vendor build properties select the two
+Samsung RIL library paths. This is concrete input for the Android 11
+vendor namespace reconstruction; it does not itself reveal the generated
+namespace search/permitted paths.
+
+### Consequence for the first runtime slice
+
+The first implementation slice must be built around the actual chain:
+modem boot service (`cbd`) -> single coordinated Samsung RIL owner
+(`rild` with the correct RIL library) -> Android HIDL/HwBinder service
+registration -> 7Ktel client bridge. The stock dual-SIM second `rild`
+must not be started until slot topology and exclusive modem ownership are
+implemented deliberately. The `secril_config_svc` invocations and their
+library closure must be included or conclusively shown unnecessary before
+declaring the service contract complete.
+
+The extracted system fragments reference EFS paths and the vendor baseband
+fragment contains CPEFS mount actions. These are not part of the extraction
+or runtime deliverable: no EFS, SEC_EFS, CPEFS, NV, calibration, keys,
+certificates, or subscriber data are accessed, copied, mounted, or modified.
+
+The artifact confirms init declarations and metadata only. No service has
+been launched under Alpine, no Binder/HwBinder registration has been
+observed, and no physical modem, call, SMS, USSD, or LTE data operation
+has been tested.
