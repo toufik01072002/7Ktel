@@ -181,7 +181,10 @@ jobs:
           fi
           debugfs -R "stats" "$SYSTEM_IMAGE" > ril-audit/system-fs-stats.txt 2>&1 || true
           debugfs -R "ls -p /" "$SYSTEM_IMAGE" > ril-audit/system-root-list.txt 2>&1 || true
-          debugfs -R "ls -p /apex" "$SYSTEM_IMAGE" > ril-audit/system-apex-list.txt 2>&1 || true
+          for apex_dir in /apex /system/apex; do
+            echo "### $apex_dir" >> ril-audit/system-apex-list.txt
+            debugfs -R "ls -p $apex_dir" "$SYSTEM_IMAGE" >> ril-audit/system-apex-list.txt 2>&1 || true
+          done
           debugfs -R "ls -p /system/lib64/vndk-29" "$SYSTEM_IMAGE" > ril-audit/system-vndk29-list.txt 2>&1 || true
           debugfs -R "ls -p /system/lib64/vndk-sp-29" "$SYSTEM_IMAGE" > ril-audit/system-vndk-sp29-list.txt 2>&1 || true
           for dir in /bin /system/bin; do
@@ -195,9 +198,10 @@ jobs:
           done
           # Inspect the Android 11 runtime APEX that normally supplies Bionic/linker.
           : > ril-audit/runtime-apex-extract-map.txt
-          RUNTIME_APEX="$(grep -E '/com\.android\.runtime[^/]*/' ril-audit/system-apex-list.txt | head -n1 | sed -E 's#^.*/(com\.android\.runtime[^/]*)/.*#\1#' || true)"
+          RUNTIME_APEX_PATH="$(grep -E '/com\.android\.runtime[^/]*/' ril-audit/system-apex-list.txt | sed -E 's#^.*(/(apex|system/apex)/com\.android\.runtime[^/]*)/.*#\1#' | head -n1 || true)"
+          RUNTIME_APEX="${RUNTIME_APEX_PATH##*/}"
           if [ -n "$RUNTIME_APEX" ]; then
-            debugfs -R "dump /apex/$RUNTIME_APEX /tmp/$RUNTIME_APEX" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
+            debugfs -R "dump $RUNTIME_APEX_PATH /tmp/$RUNTIME_APEX" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
             if [ -s "/tmp/$RUNTIME_APEX" ]; then
               unzip -p "/tmp/$RUNTIME_APEX" apex_payload.img > /tmp/runtime-apex-payload.img 2>/dev/null || true
               if [ -s /tmp/runtime-apex-payload.img ]; then
