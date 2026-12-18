@@ -132,3 +132,23 @@ not mount, inspect, write, repair, or alter radio, EFS, SEC_EFS, or CPEFS
 partitions. No firmware, calibration, key, certificate, or subscriber data
 is collected.
 
+
+
+## Android 11 system image layout audit
+
+The exact AP package contains both `vendor.img.lz4` and
+`system.img.lz4`. The vendor RIL inventory extraction completed. The first
+system-image pass successfully selected and decompressed the system member,
+but the expected top-level paths (`/bin`, `/etc`, `/lib64`) were not
+resolvable by the ext filesystem inspection. Consequently, no Bionic linker,
+libc, Android Binder, or HIDL library was confirmed by that first pass; the
+dependency report correctly marks those names unresolved rather than
+assuming they exist.
+
+The follow-up workflow now records the system image type and filesystem
+statistics, lists the filesystem root, and checks both Android system-root
+layouts (`/system/bin`, `/system/lib64`, `/system/etc`) and direct-root
+layouts. This is a metadata-only inspection of the AP system image on the
+ephemeral GitHub runner. It does not mount or modify any device partition.
+The corrected extraction report must complete before the Bionic/HwBinder
+dependency closure can be considered established.
