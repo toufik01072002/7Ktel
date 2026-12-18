@@ -194,6 +194,7 @@ jobs:
             debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" >> ril-audit/system-lib64-list.txt 2>&1 || true
           done
           # Inspect the Android 11 runtime APEX that normally supplies Bionic/linker.
+          : > ril-audit/runtime-apex-extract-map.txt
           RUNTIME_APEX="$(grep -E '/com\.android\.runtime[^/]*/' ril-audit/system-apex-list.txt | head -n1 | sed -E 's#^.*/(com\.android\.runtime[^/]*)/.*#\1#' || true)"
           if [ -n "$RUNTIME_APEX" ]; then
             debugfs -R "dump /system/apex/$RUNTIME_APEX /tmp/$RUNTIME_APEX" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
@@ -214,7 +215,7 @@ jobs:
                   dst="ril-audit/runtime-apex/$(basename "$path")"
                   debugfs -R "cat $path" "$RUNTIME_IMAGE" > "$dst" 2>/dev/null || true
                   if [ -s "$dst" ]; then
-                    echo "EXTRACTED_APEX $RUNTIME_APEX:$path" >> ril-audit/system-runtime-extract-map.txt
+                    echo "EXTRACTED_APEX $RUNTIME_APEX:$path" >> ril-audit/runtime-apex-extract-map.txt
                   else
                     rm -f "$dst"
                     echo "NOT_FOUND_APEX $RUNTIME_APEX:$path" >> ril-audit/system-runtime-extract-map.txt
