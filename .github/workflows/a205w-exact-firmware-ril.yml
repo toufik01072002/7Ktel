@@ -204,7 +204,9 @@ jobs:
             /system/apex/com.android.vndk.current \
             /system/apex/com.android.vndk.current/lib64 \
             /system/apex/com.android.vndk.current/lib64/bionic \
-            /system/apex/com.android.vndk.current/lib64/vndk-sp; do
+            /system/apex/com.android.vndk.current/lib64/vndk-sp \
+            /system/apex/com.android.i18n \
+            /system/apex/com.android.i18n/lib64; do
             safe="$(echo "$dir" | tr '/' '_')"
             debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" > "ril-audit/system-subdir-${safe}.txt" 2>&1 || true
           done
@@ -228,10 +230,11 @@ jobs:
             debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" >> ril-audit/system-lib64-list.txt 2>&1 || true
           done
           # Keep full ELF trees transient on the runner to compute recursive DT_NEEDED closure.
-          mkdir -p /tmp/a20-elf/system-lib64 /tmp/a20-elf/vndk-lib64 /tmp/a20-elf/runtime-lib64 /tmp/a20-elf/vendor-lib64
+          mkdir -p /tmp/a20-elf/system-lib64 /tmp/a20-elf/vndk-lib64 /tmp/a20-elf/runtime-lib64 /tmp/a20-elf/i18n-lib64 /tmp/a20-elf/vendor-lib64
           debugfs -R "rdump /system/lib64 /tmp/a20-elf/system-lib64" "$SYSTEM_IMAGE" >/tmp/a20-elf-system-rdump.log 2>&1 || true
           debugfs -R "rdump /system/apex/com.android.vndk.current/lib64 /tmp/a20-elf/vndk-lib64" "$SYSTEM_IMAGE" >/tmp/a20-elf-vndk-rdump.log 2>&1 || true
           debugfs -R "rdump /system/apex/com.android.runtime/lib64 /tmp/a20-elf/runtime-lib64" "$SYSTEM_IMAGE" >/tmp/a20-elf-runtime-rdump.log 2>&1 || true
+          debugfs -R "rdump /system/apex/com.android.i18n/lib64 /tmp/a20-elf/i18n-lib64" "$SYSTEM_IMAGE" >/tmp/a20-elf-i18n-rdump.log 2>&1 || true
           VENDOR_IMAGE=/tmp/vendor.raw.img
           [ -s "$VENDOR_IMAGE" ] || VENDOR_IMAGE=/tmp/vendor.img
           if [ -s "$VENDOR_IMAGE" ]; then
@@ -405,7 +408,7 @@ jobs:
           done
           python3 - <<'PY'
           import os, re, subprocess
-          roots = ["/tmp/a20-elf/system-lib64", "/tmp/a20-elf/vndk-lib64", "/tmp/a20-elf/runtime-lib64", "/tmp/a20-elf/vendor-lib64"]
+          roots = ["/tmp/a20-elf/system-lib64", "/tmp/a20-elf/vndk-lib64", "/tmp/a20-elf/runtime-lib64", "/tmp/a20-elf/i18n-lib64", "/tmp/a20-elf/vendor-lib64"]
           candidates = {}
           for root in roots:
               for base, _, files in os.walk(root):
