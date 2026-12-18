@@ -100,3 +100,21 @@ and DNS must remain untouched. Roll back only changes made by 7Ktel.
 The next code milestone is a response/event model and offline decoder tests
 based only on verified A205W response captures or firmware symbols. Do not
 wire the serializers to the live transport until that evidence exists.
+
+
+## Independent controller transition model (offline-only)
+
+The repository now includes `data_control_machine`, a transport-independent
+state transition model. It represents `unknown`, `activating`,
+`deactivating`, `enabled`, `disabled`, and `failed` separately. Each new
+request receives a monotonically increasing generation token; completion
+with an older token is rejected as stale. A daemon restart begins at
+`unknown`, and reconciliation changes the state only when an authoritative
+observation is supplied.
+
+This component performs no modem I/O and is not connected to the production
+backend. Its unit tests validate state transitions, stale-completion
+rejection, error retention, and generation overflow only. They are model
+unit tests, not protocol or hardware tests. A future backend may call the
+completion/reconciliation functions only after verified A205W modem
+responses or indications.
