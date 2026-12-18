@@ -749,3 +749,34 @@ Binder device nodes exist at runtime, or that a binderfs mount and HIDL
 service registration succeed. Do not start the Samsung RIL until those
 runtime checks are completed. No kernel image has been flashed or booted
 as part of this change.
+
+
+## Android 11 LinkerConfig model and missing product input
+
+The AOSP Android 11 linker-namespace documentation confirms that
+`/linkerconfig/ld.config.txt` is generated at boot, not stored as a
+static file in the system image. Generation depends on VNDK support, the
+vendor target VNDK version, the product VNDK version, and installed APEX
+modules. The generated configuration resolves links between isolated
+`default`, `vndk`, and `system` namespaces for vendor processes.
+Reference: https://source.android.com/docs/core/architecture/vndk/linker-namespace
+
+The exact SM-A205W AP audit establishes vendor `ro.vndk.version=30`
+and the expanded `com.android.vndk.current`, `com.android.runtime`,
+and `com.android.i18n` APEX entries. It does not establish the effective
+product VNDK property. The AP archive contains system and vendor images,
+but no standalone product image. A product mountpoint in the system ext4
+root is not proof that its mounted partition contents are in that image.
+
+To close this specific gap, the exact-firmware workflow now downloads the
+matching CSC component and inspects only a standalone `product.img`, if
+present, for non-sensitive build/VNDK properties and VINTF metadata. It
+does not extract userdata, cache, EFS, SEC_EFS, CPEFS, or subscriber data.
+The workflow records a clear NOT_FOUND result if CSC has no standalone
+product image. The corresponding audit run must complete before the
+product VNDK input is considered known.
+
+No namespace search/permitted paths are authored by guesswork. The
+Android 11 LinkerConfig source algorithm and exact property/APEX inputs
+must be reconciled before the generated vendor namespace can be treated
+as reproduced.
