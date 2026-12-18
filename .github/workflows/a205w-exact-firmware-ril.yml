@@ -131,6 +131,8 @@ jobs:
             /etc/init/init.vendor.rilchip.rc \
             /etc/init/init.vendor.rilcommon.rc \
             /etc/init/init.baseband.rc \
+            /bin/vndservicemanager \
+            /bin/secril_config_svc \
             /etc/vintf/manifest.xml \
             /etc/ld.config.txt \
             /build.prop; do
@@ -213,6 +215,8 @@ jobs:
           debugfs -R "ls -p /linkerconfig" "$SYSTEM_IMAGE" > ril-audit/linkerconfig-root-list.txt 2>&1 || true
           debugfs -R "ls -p /system/linkerconfig" "$SYSTEM_IMAGE" > ril-audit/linkerconfig-system-list.txt 2>&1 || true
           debugfs -R "ls -p /system/etc" "$SYSTEM_IMAGE" > ril-audit/system-etc-system-list.txt 2>&1 || true
+          debugfs -R "ls -p /system/etc/init" "$SYSTEM_IMAGE" > ril-audit/system-init-dir-list.txt 2>&1 || true
+          debugfs -R "ls -p /system/etc/vintf" "$SYSTEM_IMAGE" > ril-audit/system-vintf-dir-list.txt 2>&1 || true
           debugfs -R "ls -p /system/apex/com.android.vndk.current" "$SYSTEM_IMAGE" > ril-audit/vndk-apex-root-list.txt 2>&1 || true
           for dir in /bin /system/bin; do
             debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" >> ril-audit/system-bin-list.txt 2>&1 || true
@@ -336,7 +340,10 @@ jobs:
             } >> ril-audit/system-runtime-symlinks.txt
           done
           for path in \
-            /etc/ld.config.txt /system/etc/ld.config.txt /system/etc/ld.config.29.txt \
+            /etc/ld.config.txt /etc/ld.config.29.txt /etc/ld.config.30.txt /etc/ld.config.31.txt \
+            /system/etc/ld.config.txt /system/etc/ld.config.29.txt /system/etc/ld.config.30.txt /system/etc/ld.config.31.txt \
+            /linkerconfig/ld.config.txt /linkerconfig/ld.config.29.txt /linkerconfig/ld.config.30.txt \
+            /system/bin/linkerconfig /system/bin/hwservicemanager /system/bin/servicemanager \
             /system/bin/linker64 /bin/linker64 /apex/com.android.runtime/bin/linker64 \
             /system/lib64/libc.so /lib64/libc.so /apex/com.android.runtime/lib64/bionic/libc.so \
             /system/lib64/libc++.so /lib64/libc++.so \
@@ -351,7 +358,10 @@ jobs:
             /system/lib64/libhidltransport.so /lib64/libhidltransport.so \
             /system/lib64/libnetutils.so /lib64/libnetutils.so \
             /system/lib64/libhardware_legacy.so /lib64/libhardware_legacy.so \
-            /system/lib64/librilutils.so /lib64/librilutils.so; do
+            /system/lib64/librilutils.so /lib64/librilutils.so \
+            /system/etc/init/hwservicemanager.rc /system/etc/init/servicemanager.rc \
+            /system/etc/init/vndservicemanager.rc /system/etc/init/servicemanager.rc \
+            /system/etc/vintf/manifest.xml /system/etc/vintf/compatibility_matrix.xml; do
             dst="ril-audit/system-runtime/$(echo "$path" | tr '/' '_')"
             # debugfs cat resolves fast symlinks; dump preserves the symlink inode.
             debugfs -R "cat $path" "$SYSTEM_IMAGE" > "$dst" 2>/dev/null || true
@@ -362,8 +372,29 @@ jobs:
               echo "NOT_FOUND $path" >> ril-audit/system-runtime-extract-map.txt
             fi
           done
+          : > ril-audit/service-manager-elf-audit.txt
+          for path in /system/bin/linkerconfig /system/bin/hwservicemanager /system/bin/servicemanager; do
+            name="$(basename "$path")"
+            tmp="ril-audit/system-runtime/audit-$name"
+            if debugfs -R "dump $path $tmp" "$SYSTEM_IMAGE" >/dev/null 2>&1 && [ -s "$tmp" ]; then
+              {
+                echo "PRESENT $path"
+                file "$tmp"
+                readelf -d "$tmp" 2>&1 | grep -E 'NEEDED|SONAME|RPATH|RUNPATH' || true
+              } >> ril-audit/service-manager-elf-audit.txt
+              rm -f "$tmp"
+            else
+              rm -f "$tmp"
+              echo "NOT_FOUND $path" >> ril-audit/service-manager-elf-audit.txt
+            fi
+          done
           {
             echo "# Android system partition runtime inventory"
+            echo "## Service manager and linkerconfig ELF dependencies"
+            cat ril-audit/service-manager-elf-audit.txt
+            echo
+            echo "## System init and VINTF directories"
+            cat ril-audit/system-init-dir-list.txt ril-audit/system-vintf-dir-list.txt 2>/dev/null || true
             cat ril-audit/system-extraction-status.txt
             echo
             echo "## Dynamic linker configuration"
@@ -395,8 +426,12 @@ jobs:
                   echo "VENDOR $dep"
                 elif grep -q "/$dep/" ril-audit/system-lib64-list.txt; then
                   echo "SYSTEM $dep"
+                elif grep -q "/$dep/" ril-audit/system-subdir-_system_apex_com.android.vndk.current_lib64.txt; then
+                  echo "VNDK_APEX $dep"
+                elif grep -q "/$dep/" ril-audit/runtime-apex-bionic-list.txt; then
+                  echo "RUNTIME_APEX $dep"
                 else
-                  echo "UNRESOLVED_IN_LIB64_LIST $dep"
+                  echo "UNRESOLVED_IN_INDEXED_LIB64_PATHS $dep"
                 fi
               done
           } | tee ril-audit/android-system-runtime-inventory.txt
