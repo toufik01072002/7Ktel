@@ -215,6 +215,9 @@ jobs:
           if [ -n "$RUNTIME_APEX_DIR" ]; then
             echo "RUNTIME_APEX_DIRECTORY $RUNTIME_APEX_DIR" | tee -a ril-audit/runtime-apex-extract-map.txt
             debugfs -R "ls -p $RUNTIME_APEX_DIR" "$SYSTEM_IMAGE" > ril-audit/runtime-apex-directory-list.txt 2>&1 || true
+            debugfs -R "ls -p $RUNTIME_APEX_DIR/bin" "$SYSTEM_IMAGE" > ril-audit/runtime-apex-bin-list.txt 2>&1 || true
+            debugfs -R "ls -p $RUNTIME_APEX_DIR/lib64" "$SYSTEM_IMAGE" > ril-audit/runtime-apex-lib64-list.txt 2>&1 || true
+            debugfs -R "ls -p $RUNTIME_APEX_DIR/lib64/bionic" "$SYSTEM_IMAGE" > ril-audit/runtime-apex-bionic-list.txt 2>&1 || true
             debugfs -R "dump $RUNTIME_APEX_DIR/apex_payload.img /tmp/runtime-apex-payload.img" "$SYSTEM_IMAGE" > ril-audit/runtime-apex-payload-dump.log 2>&1 || true
           fi
           if [ -s /tmp/runtime-apex-payload.img ]; then
@@ -249,6 +252,13 @@ jobs:
               debugfs -R "dump $RUNTIME_APEX_DIR/$path $dst" "$SYSTEM_IMAGE" > /dev/null 2>&1 || true
               if [ -s "$dst" ]; then
                 echo "EXTRACTED_EXPANDED_APEX $RUNTIME_APEX_DIR/$path" >> ril-audit/runtime-apex-extract-map.txt
+                {
+                  echo "### $RUNTIME_APEX_DIR/$path"
+                  stat -c 'SIZE %s bytes' "$dst"
+                  file "$dst"
+                  readelf -h "$dst" 2>&1 | grep -E 'Class:|Machine:|Type:' || true
+                  readelf -d "$dst" 2>&1 | grep -E 'NEEDED|SONAME' || true
+                } >> ril-audit/runtime-apex-image-type.txt
               else
                 rm -f "$dst"
                 echo "NOT_FOUND_EXPANDED_APEX $RUNTIME_APEX_DIR/$path" >> ril-audit/runtime-apex-extract-map.txt
