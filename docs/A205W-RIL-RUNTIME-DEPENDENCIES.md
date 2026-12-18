@@ -673,3 +673,46 @@ Until those gates are passed, no OpenRC service wrapper should launch
 
 This artifact is static firmware metadata only. No Android service,
 modem process, or physical radio operation has been run.
+
+
+## Exact firmware file-presence cross-check (artifact 17184900828)
+
+A second pass correlated init references against the exact extracted system
+and vendor directory inventories:
+
+- The vendor image contains all four primary executables:
+  `/vendor/bin/hw/rild`, `/vendor/bin/cbd`,
+  `/vendor/bin/secril_config_svc`, and
+  `/vendor/bin/vndservicemanager`.
+- The system image contains `at_distributor`, `ddexe`,
+  `connfwexe`, `diagexe`, `smdexe`, and `eris`, but these
+  are not automatically included in the minimal RIL slice.
+- The exact extracted `/system/etc/init` listing contains
+  `init.rilchip.rc`, `init.rilcommon.rc`, and
+  `init.rilepdg.rc`. The two imports
+  `/init.rilmptcp.rc` and `/init.rilmcpsd.rc` referenced by
+  `init.rilcommon.rc` were not found in the extracted system init
+  directory listing. Their absence from this image inventory is recorded
+  as unresolved; do not fabricate these files or silently translate their
+  behavior.
+- `restart_radio_process.sh` exists in the system etc inventory, but its
+  behavior has not yet been inspected. It is only referenced by the
+  recovery helper service and is not a reason to enable that service in
+  the first radio bring-up.
+- The vendor baseband init fragment configures rmnet0 through rmnet7
+  clatd property triggers. This confirms the stock stack anticipates
+  multiple rmnet interfaces, but does not establish which interface
+  will carry the active LTE data call on Alpine.
+
+The vendor baseband init also creates `/dev/mbin0` as a symlink to the
+radio partition device and launches `cbd` with the SS310 modem boot
+profile. This records the stock service contract only. 7Ktel must not
+mount, read, write, repair, or otherwise manipulate radio, CPEFS, EFS,
+SEC_EFS, or related sensitive storage. Any future modem boot integration
+must be reviewed against a strict read-only boundary for those areas and
+must not reproduce the CPEFS/EFS init actions.
+
+This presence cross-check improves the exact binary/service inventory but
+does not establish that `cbd` can safely initialize the modem in an
+Alpine-only boot, nor that the Android service managers can register the
+radio HAL. No daemon or radio device has been opened.
