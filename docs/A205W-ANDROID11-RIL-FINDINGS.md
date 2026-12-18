@@ -61,3 +61,40 @@ The Android 11-era shared Exynos7885 RIL confirms that these architectural eleme
 - [A20 Android 11 device blob manifest](https://github.com/Roynas-Android-Playground/device_samsung_a20/blob/thirteen/proprietary-files.txt)
 - [Exynos7885 shared vendor init: RIL](https://github.com/Roynas-Android-Playground/vendor_samsung_exynos7885-common/blob/bumblebee/proprietary/vendor/etc/init/init.vendor.rilchip.rc)
 - [Exynos7885 shared vendor init: baseband](https://github.com/Roynas-Android-Playground/vendor_samsung_exynos7885-common/blob/bumblebee/proprietary/vendor/etc/init/init.baseband.rc)
+
+
+## Additional disassembly from Actions run #17 (2026-12-18)
+
+The Actions artifact contains a closer inspection of the same shared Exynos7885
+Android 11-era RIL. It confirms the following implementation details:
+
+- `DataCallManager::DoAttach` delegates to
+  `DataCallManager::SetLteAttachProfile`.
+- `DataCallManager::DoSetAllowData` reads/writes Android system properties,
+  creates internal handler message type `142` (`0x8e`), and completes the
+  request through the RIL request-completion machinery. It is not simply an
+  alias for the Protocol 41 data-call establish packet.
+- `IpcModem::SetMobileDataSetting` allocates a transaction with internal
+  message identifier `0x51f`, then calls the Protocol 41 encoder with its
+  two boolean arguments. The response transaction is tracked by the RIL.
+- `IpcProtocol41::IpcTxSetDataCallEstablish(bool)` builds an eight-byte
+  request with command field `0x0203`, message type `3`, and a final byte
+  selected by the boolean argument.
+- The shared reference starts `rild` using
+  `vendor.sec.rild.libpath`, configures a second `rild -c 2` instance, and
+  starts `cbd` with `-tss310`. Its baseband init configures `rmnet0` to
+  `rmnet7` and `multipdp`.
+
+The above disassembly came from the shared A305FN/Exynos7885 Android 11
+reference, not the exact SM-A205W A205WVLSCCWD1 binary. The internal RIL
+transaction identifiers are not SIPC5 wire IDs. These findings must not be
+used to send modem commands on the target.
+
+## Exact-firmware extraction status
+
+The RIL-analysis workflow completed successfully and uploaded its static
+analysis artifact. The chained exact-firmware extraction workflow has not yet
+produced a verified artifact for A205WVLSCCWD1. Therefore the exact target
+`libsec-ril.so`, RIL property files, and modem channel selection remain
+unverified. Keep the production modem backend disabled until this gap and
+the full response/event semantics are resolved.
