@@ -154,6 +154,119 @@ jobs:
           sha256sum ril-audit/extracted/* 2>/dev/null | tee ril-audit/extracted-sha256.txt
           echo "Only text metadata is uploaded; extracted proprietary binaries remain in the ephemeral runner."
 
+      - name: Extract Android system runtime dependency inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          AP_TAR="$(find firmware -maxdepth 1 -type f -name 'AP_*.tar.md5' | head -n1)"
+          SYSTEM_MEMBER="$(grep -E '(^|/)system\\.img(\\.lz4)?        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "# Exact SM-A205W A205WVLSCCWD1 runtime inventory"
+            echo "Firmware version:"; cat ril-audit/resolved-version.txt
+            echo
+            cat ril-audit/extraction-map.txt
+            cat ril-audit/extraction-missing.txt
+            echo
+            echo "## ELF dependency closure"
+            cat ril-audit/elf-dependencies.txt
+            echo
+            echo "## Relevant RIL symbols"
+            cat ril-audit/elf-symbols.txt
+            echo
+            echo "## Vendor init service declarations"
+            for f in ril-audit/extracted/init.vendor.rilchip.rc ril-audit/extracted/init.vendor.rilcommon.rc ril-audit/extracted/init.baseband.rc; do
+              if [ -s "$f" ]; then
+                echo "### $f"
+                cat "$f"
+              fi
+            done
+            echo
+            echo "## Vendor property and VINTF references"
+            for f in ril-audit/extracted/build.prop ril-audit/extracted/manifest.xml ril-audit/extracted/ld.config.txt; do
+              if [ -s "$f" ]; then
+                echo "### $f"
+                grep -Ein 'rild|radio|binder|hwbinder|vndbinder|secril|rilpath|namespace|search.paths|permitted.paths|vendor' "$f" || true
+              fi
+            done
+            echo
+            echo "## Kernel runtime prerequisites"
+            echo "Binder/HwBinder device nodes, binderfs mount, active Eureka .config, and service registration still require target-device validation."
+          } | tee ril-audit/exact-a205w-runtime-inventory.txt
+
+      - name: Upload exact A205W RIL evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-a205w-android11-ril
+          path: |
+            ril-audit/*.txt
+            ril-audit/*.log
+            ril-audit/system-runtime/*.txt
+          if-no-files-found: warn
+          retention-days: 30
+ ril-audit/ap-contents.txt | head -n1 || true)"
+          if [ -z "$SYSTEM_MEMBER" ]; then
+            echo "No standalone system.img found in AP package." | tee ril-audit/system-extraction-status.txt
+            exit 4
+          fi
+          echo "System member: $SYSTEM_MEMBER" | tee ril-audit/system-extraction-status.txt
+          tar -xOf "$AP_TAR" "$SYSTEM_MEMBER" > /tmp/system.img.payload
+          if [[ "$SYSTEM_MEMBER" == *.lz4 ]]; then
+            lz4 -d /tmp/system.img.payload /tmp/system.img
+          else
+            cp /tmp/system.img.payload /tmp/system.img
+          fi
+          if file /tmp/system.img | grep -qi 'Android sparse image'; then
+            simg2img /tmp/system.img /tmp/system.raw.img
+            SYSTEM_IMAGE=/tmp/system.raw.img
+          else
+            SYSTEM_IMAGE=/tmp/system.img
+          fi
+          debugfs -R "ls -p /lib64" "$SYSTEM_IMAGE" > ril-audit/system-lib64-list.txt 2>&1 || true
+          debugfs -R "ls -p /bin" "$SYSTEM_IMAGE" > ril-audit/system-bin-list.txt 2>&1 || true
+          debugfs -R "ls -p /etc" "$SYSTEM_IMAGE" > ril-audit/system-etc-list.txt 2>&1 || true
+          : > ril-audit/system-runtime-extract-map.txt
+          for path in /etc/ld.config.txt /etc/ld.config.29.txt /bin/linker64 /lib64/libc.so /lib64/libc++.so /lib64/liblog.so /lib64/libcutils.so /lib64/libutils.so /lib64/libdl.so /lib64/libm.so /lib64/libbinder.so /lib64/libhidlbase.so /lib64/libhwbinder.so /lib64/libhidltransport.so /lib64/libnetutils.so /lib64/libhardware_legacy.so /lib64/librilutils.so; do
+            dst="ril-audit/system-runtime/$(basename "$path")"
+            mkdir -p ril-audit/system-runtime
+            debugfs -R "dump $path $dst" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
+            if [ -s "$dst" ]; then
+              echo "EXTRACTED $path" >> ril-audit/system-runtime-extract-map.txt
+            else
+              rm -f "$dst"
+              echo "NOT_FOUND $path" >> ril-audit/system-runtime-extract-map.txt
+            fi
+          done
+          {
+            echo "# Android system partition runtime inventory"
+            cat ril-audit/system-extraction-status.txt
+            echo
+            echo "## Dynamic linker configuration"
+            if [ -s ril-audit/system-runtime/ld.config.txt ]; then
+              grep -Ein 'namespace|search.paths|permitted.paths|isolated|visible' ril-audit/system-runtime/ld.config.txt || true
+            elif [ -s ril-audit/system-runtime/ld.config.29.txt ]; then
+              grep -Ein 'namespace|search.paths|permitted.paths|isolated|visible' ril-audit/system-runtime/ld.config.29.txt || true
+            else
+              echo "No expected linker config path extracted; inspect system-etc-list.txt."
+            fi
+            echo
+            echo "## Extracted runtime file map"
+            cat ril-audit/system-runtime-extract-map.txt
+            echo
+            echo "## RIL dependency names matched against system/vendor inventories"
+            for dep in $(grep -hoE 'Shared library: \\[[^]]+\\]' ril-audit/elf-dependencies.txt | sed -E 's/.*\\[([^]]+)\\]/\\1/' | sort -u); do
+              if grep -q "/$dep/" ril-audit/vendor-lib64-list.txt; then
+                echo "VENDOR $dep"
+              elif grep -q "/$dep/" ril-audit/system-lib64-list.txt; then
+                echo "SYSTEM $dep"
+              else
+                echo "UNRESOLVED_IN_LIB64_LIST $dep"
+              fi
+            done
+          } | tee ril-audit/android-system-runtime-inventory.txt
+
       - name: Analyze exact A205W RIL and runtime prerequisites
         shell: bash
         run: |
