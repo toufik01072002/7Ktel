@@ -218,7 +218,7 @@ jobs:
                     echo "EXTRACTED_APEX $RUNTIME_APEX:$path" >> ril-audit/runtime-apex-extract-map.txt
                   else
                     rm -f "$dst"
-                    echo "NOT_FOUND_APEX $RUNTIME_APEX:$path" >> ril-audit/system-runtime-extract-map.txt
+                    echo "NOT_FOUND_APEX $RUNTIME_APEX:$path" >> ril-audit/runtime-apex-extract-map.txt
                   fi
                 done
               fi
