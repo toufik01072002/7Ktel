@@ -152,3 +152,44 @@ layouts. This is a metadata-only inspection of the AP system image on the
 ephemeral GitHub runner. It does not mount or modify any device partition.
 The corrected extraction report must complete before the Bionic/HwBinder
 dependency closure can be considered established.
+
+
+## Exact Android 11 system image findings (corrected filesystem traversal)
+
+The successful exact-firmware audit artifact (GitHub Actions run
+`50195396553`, artifact `17181598449`) resolves the earlier path issue:
+the AP's `system.img.lz4` decompresses to an Android sparse image. After
+sparse expansion, the ext filesystem root contains a real `/system`
+directory. The top-level `/bin`, `/etc`, and `/lib64` entries are
+symlinks, which explains why the first `debugfs dump` path checks did not
+resolve the runtime files.
+
+The actual `/system/bin` inventory contains `hwservicemanager`,
+`servicemanager`, `linker64` (a symlink entry), and `linkerconfig`.
+The actual `/system/lib64` inventory contains regular files for
+`libbinder.so`, `libhidlbase.so`, `libhidltransport.so`, and
+`libhwbinder.so`, plus the Android Radio `@1.0` interface library.
+It also contains symlink entries for `libc.so`, `libdl.so`, and
+`libm.so`; these are not missing libraries. The Android system image has
+a `/linkerconfig` directory and the Android 11 `linkerconfig` executable,
+so a static `/etc/ld.config.txt` must not be assumed to be the only
+namespace configuration mechanism.
+
+The exact vendor image independently contains `libhidltransport.so`,
+`libhwbinder.so`, and `librilutils.so`. Thus the earlier report's
+`UNRESOLVED_IN_LIB64_LIST` labels for these libraries were an artifact of
+searching only one image's direct entries; they are present in the vendor
+inventory. Android Radio interface libraries above version 1.0 still need
+their exact locations and symlink/APEX resolution confirmed.
+
+A follow-up audit now records symlink metadata and attempts to read runtime
+files through `debugfs cat`, including the Android 11 runtime APEX paths
+for the linker and Bionic libraries. That run must establish the resolved
+targets and exact dependency closure before the runtime is assembled. The
+current evidence is sufficient to confirm that the system image contains
+the Android Binder/HwBinder service managers and core libraries; it is not
+yet sufficient to claim a bootable minimal Android compatibility userspace.
+
+No firmware binaries are published. The audit remains metadata-only and
+does not access EFS, SEC_EFS, CPEFS, modem NV, calibration, keys, or
+subscriber identifiers.
