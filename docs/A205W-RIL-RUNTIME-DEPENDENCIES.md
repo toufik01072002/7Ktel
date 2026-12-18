@@ -462,3 +462,38 @@ comments out only source entries referencing `packages.microsoft.com`
 before updating APT, then installs the SDL development packages and runs
 the native test suite. This changes CI runner setup only; it does not
 change product runtime behavior.
+
+
+## Follow-up: classify the remaining libandroidicu finding (run 50200047807)
+
+The exact-firmware extraction completed successfully and published artifact
+`17184565342`. The recursive inventory still reports `libandroidicu.so`,
+but the path-level evidence narrows the finding:
+
+- `/system/apex/com.android.i18n` is an expanded directory containing
+  `apex_manifest.pb`, `apex_pubkey`, and `etc`; it has no
+  `lib64` directory in this image.
+- The system-partition copies of `libsqlite.so` and `libxml2.so`
+  declare `libandroidicu.so` in `DT_NEEDED`.
+- Their matching copies under
+  `/system/apex/com.android.vndk.current/lib64` do **not** declare
+  `libandroidicu.so`; their direct dependencies are present in the
+  indexed system/VNDK/runtime inventory.
+- The broad recursive script explores both system and VNDK copies for
+  each basename. It therefore reports the platform-copy dependency even
+  when the vendor-compatible VNDK copy has a different dependency set.
+
+This means `libandroidicu.so` is a confirmed unresolved dependency of
+the scanned *system* variants, but it is not yet proven to be a required
+dependency of the vendor RIL execution path. The VNDK variants are a
+plausible vendor-namespace resolution; the exact generated Android 11
+linker namespace configuration has not been recovered, so this is not
+a closure pass and must not be described as one.
+
+The next gate is to reproduce the Android 11 vendor linker namespace
+selection from the exact firmware's linkerconfig inputs and service
+startup contract, then run a namespace-scoped closure using only the
+selected library variants. Do not add a fake `libandroidicu.so`, copy
+a different Android release's ICU library, or substitute Alpine musl.
+The RIL remains unlaunched; Binder/HwBinder runtime setup and live device
+validation are still outstanding.
