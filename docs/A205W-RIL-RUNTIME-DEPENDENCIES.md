@@ -338,3 +338,58 @@ Alpine. Do not start `rild` yet: service registration, Binder/HwBinder
 device availability, linker namespaces, Android properties, SELinux
 permissions, and modem IPC ownership are not validated. No radio or LTE
 hardware operation has been performed.
+
+
+## Android 11 service-manager dependency findings (artifact 17181844051)
+
+The exact firmware artifact from successful extraction run `50198950645`
+confirms the following ARM64 executables in the exact Android 11 system/vendor
+images:
+
+- `/system/bin/linkerconfig` is statically linked.
+- `/system/bin/hwservicemanager` is dynamically linked and requires
+  `android.hidl.token@1.0.so`, `libcrypto.so`, `libbase.so`,
+  `libhidl-gen-utils.so`, `libselinux.so`, `libutils.so`,
+  `libvintf.so`, `libhidlbase.so`, `liblog.so`, `libcutils.so`,
+  `libc++.so`, and Bionic `libc.so`, `libm.so`, `libdl.so`.
+- `/system/bin/servicemanager` requires `libbase.so`, `libbinder.so`,
+  `libvintf.so`, `libcutils.so`, `liblog.so`, `libutils.so`,
+  `libselinux.so`, `libc++.so`, and Bionic.
+- Vendor `vndservicemanager` requires `libbase.so`, `libbinder.so`,
+  `libcutils.so`, `liblog.so`, `libutils.so`, `libselinux.so`,
+  `libc++.so`, and Bionic.
+
+The system image contains init declarations
+`/system/etc/init/hwservicemanager.rc` and
+`/system/etc/init/servicemanager.rc`, plus a VINTF manifest. The vendor
+image's RIL init files declare two `rild` processes for dual-SIM operation,
+and separate `secril_config_svc NetworkConfig` and
+`secril_config_svc SimConfig` one-shot services. The baseband init file
+declares `cbd` as a separate modem boot service. These are Android init
+contracts, not commands that can be copied blindly into OpenRC.
+
+The Android linker and Bionic paths are symlinked through the runtime APEX:
+`/system/bin/linker64` points to
+`/apex/com.android.runtime/bin/linker64`, and system `libc.so`,
+`libdl.so`, and `libm.so` point into the runtime APEX's Bionic directory.
+A static ext4 image inspection does not follow these absolute APEX symlinks;
+the runtime APEX payload must be staged into its expected mount namespace
+before Android executables can be launched. Replacing these with Alpine
+musl libraries is not ABI-compatible.
+
+Commit `33a7bc52a5d911c50a642dbe6b3a4a22ed03db23` adds a transient
+recursive `DT_NEEDED` dependency audit over the system, vendor, VNDK and
+runtime APEX library trees, starting from `rild`, `cbd`, the Samsung RIL
+libraries, `secril_config_svc`, and the three service managers. It also
+captures the non-sensitive system init and VINTF declarations. The workflow
+does not upload proprietary ELF payloads: only text dependency and service
+reports are retained.
+
+Important operational constraint: do not start both vendor `rild`
+instances, `cbd`, or another modem client independently under Alpine.
+The final 7Ktel design must assign one coordinated modem-ownership authority
+and reproduce only the required Android IPC services around the vendor RIL.
+The two-slot Android init declarations are evidence of the stock topology,
+not authorization to run two uncoordinated modem owners. No CPEFS/EFS
+contents are read or changed by this audit. No hardware radio operation has
+been performed.
