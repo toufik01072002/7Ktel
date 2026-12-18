@@ -200,3 +200,39 @@ subscriber identifiers.
 The corrected filesystem inventory confirms that the system image is an ext4 filesystem expanded from Android sparse format. The root contains an `/apex` mount-point directory, while the Android system runtime uses symbolic links such as `/system/bin/linker64 -> /apex/com.android.runtime/bin/linker64` and `/system/lib64/libc.so -> /apex/com.android.runtime/lib64/bionic/libc.so`. The first APEX follow-up checked only one possible image path, so it did not yet establish the runtime APEX payload or the Bionic linker/libc files.
 
 The extraction workflow has now been corrected to inventory both `/apex` and `/system/apex`, resolve the exact `com.android.runtime` entry found in either location, and inspect its payload for `linker64`, `libc.so`, `libdl.so`, and `libm.so`. This is still an offline metadata/extraction task on the ephemeral GitHub runner. The APEX payload result is pending; no Android runtime has been assembled or launched, and no modem hardware operation has been attempted.
+
+
+## Exact Android 11 runtime APEX and HIDL inventory (run 50197487284)
+
+The successful artifact for commit `7939e8ba7968f322d259c83d95001fe062e559ac`
+confirms the expanded runtime APEX layout. The following files were extracted
+as metadata-audit inputs from the exact AP system image and identified as
+present: `com.android.runtime/bin/linker64`,
+`com.android.runtime/lib64/bionic/libc.so`,
+`libdl.so`, and `libm.so`. The runtime APEX stores `libc++.so` as a
+symlink under its `lib64` directory; the regular system copy also exists at
+`/system/lib64/libc++.so`. The previous audit output overwrote the ELF
+type details after extraction; commit `197cf8ac304a71ff304ee2e7ad1f3f9b28cb8dda`
+corrected that report preservation.
+
+The exact system image root shows `/system_ext` as a symlink entry and
+contains top-level `/product` and `/odm` directories. The previous
+subdirectory scan incorrectly queried `/system/system_ext/lib64` and did
+not resolve the symlink. Therefore, the absence of Radio HIDL libraries in
+that scan is not evidence that they are absent from the firmware.
+
+The base `/system/lib64` inventory currently confirms only
+`android.hardware.radio@1.0.so`; it does not yet locate
+`android.hardware.radio@1.1.so` through `@1.4.so` or the Radio Config
+1.0–1.2 interfaces required by the exact vendor RIL dependency list. The
+next audit revision checks the real root-level `/system_ext`, `/product`,
+and `/odm` paths, as well as the `com.android.vndk.current` APEX and
+its library subdirectories. These are unresolved locations, not a confirmed
+missing dependency set.
+
+The runtime linker path and Bionic files are now confirmed present, but
+their complete ELF dependency closure, linker namespace configuration,
+matching HIDL interface libraries, and service registration prerequisites
+remain gates before building or starting the minimal Android compatibility
+runtime. No proprietary firmware binary is retained in the repository or
+uploaded artifacts.
