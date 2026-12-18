@@ -55,3 +55,9 @@ Do not let 7ktel-modemd and Samsung RIL both open the same IPC endpoints. The fi
 ## Explicitly not done
 
 No Android compatibility container, Binder service, vendor RIL process, or real modem session has been built or started by this audit. Public device-tree declarations are not hardware validation. No simulated result may satisfy any acceptance criterion.
+
+## Eureka R24U kernel Binder capability (source-defconfig evidence)
+
+The public Eureka-Kernel repository used by this project exposes `arch/arm64/configs/exynos7885-a20_defconfig` and `arch/arm64/configs/full/exynos7885-a20_defconfig` on branch R24U. Both enable `CONFIG_ANDROID=y` and `CONFIG_ANDROID_BINDER_IPC=y`; the full config additionally enables `CONFIG_ANDROID_BINDERFS=y` and sets `CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"`. The same full defconfig enables the Samsung modem-side options `CONFIG_MCU_IPC`, `CONFIG_SHM_IPC`, `CONFIG_SEC_SIPC_MODEM_IF`, `CONFIG_SEC_MODEM_SS310AP`, and `CONFIG_UMTS_MODEM_SS310AP`.
+
+This is strong evidence that the R24U source configuration already contains the kernel facilities needed to investigate a Binder/HwBinder compatibility runtime, and the device-specific modem driver stack. It is not yet proof of the exact running kernel's active `.config`, binder device nodes, binderfs mount, or successful userspace service registration. Verify the built artifact/config and live Alpine nodes before runtime launch. No kernel patch is justified by the source audit alone.
