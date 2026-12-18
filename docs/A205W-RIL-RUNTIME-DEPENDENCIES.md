@@ -236,3 +236,49 @@ matching HIDL interface libraries, and service registration prerequisites
 remain gates before building or starting the minimal Android compatibility
 runtime. No proprietary firmware binary is retained in the repository or
 uploaded artifacts.
+
+
+## Exact Android 11 VNDK Radio HIDL discovery (run 50198111729)
+
+The completed text-only artifact `exact-a205w-android11-ril` (artifact
+`17182198001`) resolves the Radio HIDL library location. The exact Android 11
+system image contains the expanded APEX directory
+`/system/apex/com.android.vndk.current/lib64`. Its inventory includes:
+
+- `android.hardware.radio@1.0.so` through `@1.5.so`;
+- `android.hardware.radio.config@1.0.so` through `@1.2.so`;
+- `android.hardware.radio.deprecated@1.0.so`;
+- `libbinder.so` and `libhidlbase.so`.
+
+In particular, every Android Radio HIDL interface named by the exact
+vendor `libril.so` DT_NEEDED list through Radio 1.4 and Radio Config 1.2
+is present in the VNDK APEX. The prior report that treated these interfaces
+as missing was incomplete because it searched the base `/system/lib64`
+directory but did not include the VNDK APEX library directory. This is a
+path-resolution correction, not a newly obtained or substituted firmware
+binary.
+
+The root-level `/system_ext` entry is a symlink whose recorded target is
+`/system/system_ext`; querying it as a directory with the raw ext4
+inspector does not follow the link. The earlier scan of
+`/system_ext/lib64` therefore did not establish whether additional
+libraries exist in the real target directory. The follow-up workflow now
+also inspects `/system/system_ext`, `/system/product`, and
+`/system/odm`, alongside their root mount-point paths and the VNDK APEX.
+The top-level `/product` entry is a directory mount point and its listing
+alone is not a complete view of the mounted product filesystem.
+
+The workflow was extended in commit `0d09b83d1f24606b866f4aef1b671e8c33bc748f`
+to inspect those resolved system paths and to extract the Radio HIDL/VNDK
+ELF files transiently on the GitHub runner for `readelf -d` dependency
+metadata. Only text reports are retained as workflow artifacts; no
+proprietary ELF binaries are uploaded or committed. The resulting
+`vndk-radio-elf-audit.txt` is the next evidence gate for validating the
+transitive dependency closure.
+
+The VNDK discovery confirms that the Android Radio HIDL interface libraries
+are available in the exact system image, but it does not yet prove that
+every transitive dependency, linker namespace, service implementation,
+property/init dependency, or runtime registration is satisfied. No minimal
+Android compatibility runtime has been assembled or launched, and no
+physical modem, call, SMS, USSD, or LTE data operation has been tested.
