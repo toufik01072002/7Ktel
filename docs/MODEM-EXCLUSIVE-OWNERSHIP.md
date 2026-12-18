@@ -2,19 +2,15 @@
 
 ## Decision
 
-7Ktel is the sole userspace owner of the Samsung modem IPC endpoints while
-Alpine Linux is running natively on the Galaxy A20 SM-A205W.
+Exactly one userspace stack owns the Samsung modem IPC endpoints while Alpine is running on the Galaxy A20 SM-A205W. The selected owner may be the matching Samsung RIL stack inside a minimal Android compatibility runtime, or a native 7ktel-modemd backend after a deliberate handover. The preferred first port is Samsung RIL because it reuses the vendor's established modem protocol and radio service stack.
 
-Android is fully shut down during this Alpine boot. Android RIL is therefore
-not a runtime peer and no Android-to-Alpine handover is part of the normal
-boot path. This does not remove the need to inspect Alpine processes and
-verify the actual device state before enabling live IPC.
+The two ownership modes are mutually exclusive. Android compatibility services are not allowed to coexist with a native 7ktel transport that opens the same IPC nodes.
 
 ## Ownership model
 
-- `7ktel-modemd` is the only component permitted to open
-  `/dev/umts_ipc0` and `/dev/umts_ipc1`.
-- The modem daemon owns both file descriptors for their complete lifetime.
+- In Samsung-RIL mode, only the Samsung RIL/vendor transport process may open `/dev/umts_ipc0` and `/dev/umts_ipc1`; 7ktel-modemd is a client of its validated radio interface.
+- In native mode, only `7ktel-modemd` may open those endpoints and it owns both descriptors for their complete lifetime.
+- The active mode must be explicit in configuration and status; starting one mode must fail if the other owner is detected.
 - Every other 7Ktel component (SIM, registration, calls, SMS, USSD, audio
   coordination, and packet-data control) uses a protected local Unix socket.
 - No client module opens an IPC node, even for a status query.
@@ -35,9 +31,7 @@ not prevent an unrelated privileged process from opening a character device.
 Likewise, Unix socket permissions do not by themselves restrict access to
 the device nodes.
 
-Before live transport is enabled, inspect the device-node owner, group and
-mode on Alpine, identify all processes with open descriptors, and establish
-a system-level access policy. Do not change permissions, groups, udev/mdev
+Before live transport is enabled, inspect the device-node owner, group and mode, identify all processes with open descriptors across Alpine and the compatibility runtime, and establish a system-level access policy. Do not change permissions, groups, udev/mdev
 rules, or OpenRC services until the existing Alpine configuration has been
 captured and the user has approved the exact change.
 
@@ -47,19 +41,13 @@ and controlled testing before relying on it.
 
 ## Startup and shutdown contract
 
-1. Start only after Alpine has mounted `/proc`, `/sys`, and `/dev`.
-2. Verify both expected IPC nodes and their character-device identities.
-3. Verify no process currently holds either endpoint.
-4. Acquire the private daemon-instance lock before initializing services.
-5. Validate socket directory ownership and restrictive permissions.
-6. Only after the transport implementation is validated may the daemon open
-   the IPC endpoints.
-7. If either endpoint cannot be acquired or validated, fail closed; do not
-   start partial telephony services.
-8. On shutdown, stop accepting client requests, finish or cancel transactions
-   safely, close the daemon-owned descriptors, and remove only the daemon's
-   own runtime socket. Keep the lock file in place; the kernel releases the
-   advisory lock when the process closes its descriptor.
+1. Start Alpine base services and mount `/proc`, `/sys`, and `/dev`.
+2. Verify the expected IPC nodes and their character-device identities without opening them.
+3. Start exactly one selected owner: Samsung RIL compatibility runtime or native 7ktel-modemd.
+4. In Samsung-RIL mode, start the matching Android init/property/Binder/HIDL dependencies and modem boot services before RIL; 7ktel-modemd connects only to the verified radio API.
+5. In native mode, acquire the private daemon lock and validate socket permissions before opening IPC.
+6. If the owner is ambiguous, the competing owner is present, or required services are missing, fail closed and do not start partial telephony services.
+7. On shutdown, stop clients, finish/cancel transactions safely, stop the active owner, and release only resources owned by that mode.
 
 Opening and closing the current Eureka misc-device endpoints can trigger
 communication initialization and termination. Therefore, discovery and
@@ -68,12 +56,7 @@ They must not probe endpoints by opening them.
 
 ## Client API boundary
 
-The local API exposes typed operations and asynchronous events, not raw SIPC5
-frames or arbitrary file descriptors. Clients must authenticate through
-filesystem permissions and all request fields must be validated.
-
-The daemon serializes transport transactions and routes responses/events to
-the appropriate subsystem. A request is not reported successful merely
+The Alpine-facing API exposes typed operations and asynchronous events, not raw SIPC5 frames or arbitrary file descriptors. In Samsung-RIL mode, the bridge consumes the radio interface and vendor unsolicited events. In native mode, the daemon serializes transport transactions and routes verified responses/events. A request is not reported successful merely
 because bytes were queued or written; the modem's protocol response and
 resulting state transition are required.
 
@@ -81,8 +64,8 @@ resulting state transition are required.
 
 Live IPC remains disabled until all of the following are documented:
 
-- exact source revision and configuration of the installed Eureka 4.4.302
-  kernel;
+- exact source revision and configuration of the installed Eureka 4.4.302 kernel, including Binder/HwBinder support if Samsung-RIL mode is selected;
+- exact installed A205W firmware version and matching vendor radio binaries;
 - actual Alpine device-node major/minor numbers, ownership and mode;
 - read-only process ownership audit from native Alpine;
 - exact open/release/read/write semantics and exclusive-open behavior;
