@@ -118,3 +118,8 @@ rejection, error retention, and generation overflow only. They are model
 unit tests, not protocol or hardware tests. A future backend may call the
 completion/reconciliation functions only after verified A205W modem
 responses or indications.
+
+
+## Bounded operation deadlines
+
+The offline state model accepts a caller-supplied monotonic timestamp and a nonzero timeout for each pending operation. Before the deadline, expiration returns `-EAGAIN`; at or after it, the operation becomes `failed` with `-ETIMEDOUT`. Late completions are rejected by generation token. No clock is read internally and no retry or modem command is generated. Only a verified backend result may complete an operation.
