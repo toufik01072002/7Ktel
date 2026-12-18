@@ -112,7 +112,27 @@ jobs:
               echo "NOT_FOUND_PRODUCT $path" >> ril-audit/product-vndk-input-map.txt
             fi
           done
-          echo "Only product partition build metadata was extracted; userdata/cache/EFS/CPEFS members are not accessed."
+          # Preserve only the small, non-sensitive linker/VNDK property set.
+          # The full product build.prop is never uploaded as an artifact.
+          : > ril-audit/product-vndk-properties.txt
+          if [ -s ril-audit/product_build.prop ]; then
+            grep -E '^(ro[.]product[.]vndk[.]version|ro[.]vndk[.]version|ro[.]vndk[.]lite|ro[.]treble[.]enabled|ro[.]product[.]first_api_level|ro[.]build[.]version[.]sdk)=' ril-audit/product_build.prop \
+              >> ril-audit/product-vndk-properties.txt || true
+          fi
+          if [ ! -s ril-audit/product-vndk-properties.txt ]; then
+            echo "NO_MATCHING_VNDK_OR_TREBLE_PROPERTIES_IN_PRODUCT_BUILD_PROP" \
+              >> ril-audit/product-vndk-properties.txt
+          fi
+          # Record product filesystem layout so absent property paths are
+          # distinguishable from an incomplete sparse-image extraction.
+          : > ril-audit/product-partition-layout.txt
+          for path in / /etc /etc/init /etc/vintf /etc/permissions /apex; do
+            {
+              echo "### product:$path"
+              debugfs -R "ls -p $path" "$PRODUCT_IMAGE" 2>&1 || true
+            } >> ril-audit/product-partition-layout.txt
+          done
+          echo "Only product partition build metadata and directory names were inspected; userdata/cache/EFS/CPEFS members are not accessed."
 
       - name: Extract radio runtime inventory from exact AP firmware
         shell: bash
@@ -307,6 +327,20 @@ jobs:
             else
               rm -f "$dst"
               echo "NOT_FOUND $path" >> ril-audit/linkerconfig-input-map.txt
+            fi
+          done
+          # Decode only the non-sensitive APEX manifest name/version fields.
+          : > ril-audit/linkerconfig-apex-manifest-summary.txt
+          for path in \
+            /system/apex/com.android.vndk.current/apex_manifest.pb \
+            /system/apex/com.android.runtime/apex_manifest.pb \
+            /system/apex/com.android.i18n/apex_manifest.pb; do
+            src="ril-audit/linkerconfig-inputs/$(echo "$path" | tr '/' '_')"
+            if [ -s "$src" ]; then
+              {
+                echo "### $path"
+                strings "$src" | grep -Ei 'com[.]android[.]|version|name' | head -40 || true
+              } >> ril-audit/linkerconfig-apex-manifest-summary.txt
             fi
           done
           # Capture vendor-side VNDK properties and exact RIL service startup inputs.
