@@ -29,11 +29,11 @@ These are the target environment details, not a claim that every modem interface
 
 ## Non-goals and system boundaries
 
-7Ktel is an **add-on**, not an operating-system replacement. Alpine runs natively on the A20; Android is fully shut down during the target Alpine boot. 7Ktel must not modify Android partitions or the boot chain, kernel, initramfs, UEFI or unrelated device configuration.
+7Ktel makes Alpine the primary operating system on the A20. A minimal, device-matched Android compatibility userspace may run alongside Alpine solely for Samsung vendor hardware services that require Android's Bionic, Binder/HwBinder, property service, or service manager. This is based on the Halium/Droidian porting pattern, not a full Android user environment. 7Ktel must not modify Android partitions or the boot chain, kernel, initramfs, UEFI or unrelated device configuration.
 
-Mobile-data configuration inside Alpine is within 7Ktel's scope, but changes to Alpine routes or DNS must be explicit, previewed and reversible. Existing Wi-Fi/Ethernet configuration, general audio services, input devices, framebuffer settings and unrelated applications remain protected. The modem IPC endpoints are reserved exclusively for `7ktel-modemd`; all feature modules must use its protected local API.
+Mobile-data configuration inside Alpine is within 7Ktel's scope, but changes to Alpine routes or DNS must be explicit, previewed and reversible. Existing Wi-Fi/Ethernet configuration, general audio services, input devices, framebuffer settings and unrelated applications remain protected. The modem IPC endpoints must have exactly one owner. The preferred initial port is the matching Samsung RIL stack inside the compatibility runtime; `7ktel-modemd` then acts as a typed client/bridge. A native `7ktel-modemd` transport is an alternative only after a deliberate ownership handover. All feature modules must use the protected local API.
 
-See [System boundaries and safety rules](docs/SAFETY-BOUNDARIES.md), [Architecture](docs/ARCHITECTURE.md), and [Exclusive modem ownership](docs/MODEM-EXCLUSIVE-OWNERSHIP.md).
+See [System boundaries and safety rules](docs/SAFETY-BOUNDARIES.md), [Architecture](docs/ARCHITECTURE.md), [Exclusive modem ownership](docs/MODEM-EXCLUSIVE-OWNERSHIP.md), and [A205W RIL runtime dependencies](docs/A205W-RIL-RUNTIME-DEPENDENCIES.md).
 
 ## Development principles
 
@@ -49,7 +49,7 @@ See [System boundaries and safety rules](docs/SAFETY-BOUNDARIES.md), [Architectu
 
 The architecture is documented separately and may evolve after the modem-interface audit. Initial areas include daemon/API, modem transport, SIM, calls, audio, SMS, USSD, connectivity, configuration, tests and Alpine packaging.
 
-## Current implementation\n\nThe independent `7ktel-modemd` daemon foundation now provides a simulation-only Unix socket API. It does not access modem devices and does not replace or stop the legacy daemon. See [the modem daemon implementation notes](docs/MODEMD-INITIAL-IMPLEMENTATION.md).\n\nThe current command-line utility provides read-only modem inventory (`7ktel status`) and a read-only process/file-descriptor ownership audit for the RIL nodes (`7ktel ownership`). The latter inspects `/proc` symlinks only; it does not open or read modem devices. An offline SIPC5 link-header parser is covered by synthetic unit tests.\n\nBuild and smoke tests are configured in GitHub Actions using Alpine Linux. A successful CI build does not yet establish AArch64 deployment or live modem compatibility.\n\n## Current limitations
+## Current implementation\n\nThe independent `7ktel-modemd` daemon foundation currently provides an offline development API. It does not access modem devices, does not start Samsung RIL, and does not yet implement the Android compatibility runtime. See [the modem daemon implementation notes](docs/MODEMD-INITIAL-IMPLEMENTATION.md).\n\nThe current command-line utility provides read-only modem inventory (`7ktel status`) and a read-only process/file-descriptor ownership audit for the RIL nodes (`7ktel ownership`). The latter inspects `/proc` symlinks only; it does not open or read modem devices. An offline SIPC5 link-header parser is covered by synthetic unit tests.\n\nBuild and smoke tests are configured in GitHub Actions using Alpine Linux. A successful CI build does not yet establish AArch64 deployment or live modem compatibility.\n\n## Current limitations
 
 - VoLTE support is unknown and must not be assumed.
 - LTE data capability does not imply LTE voice capability.
