@@ -298,6 +298,21 @@ jobs:
             dst="ril-audit/system-init/$(basename "$path")"
             debugfs -R "dump $path $dst" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
           done
+          # The system partition also carries Samsung RIL init fragments.
+          # Capture these exact service declarations alongside vendor-side rc files.
+          : > ril-audit/system-ril-init-input-map.txt
+          for path in /system/etc/init/init.rilchip.rc /system/etc/init/init.rilcommon.rc /system/etc/init/init.rilepdg.rc /system/etc/init/hwservicemanager.rc /system/etc/init/servicemanager.rc; do
+            dst="ril-audit/system-init/$(basename "$path")"
+            debugfs -R "dump $path $dst" "$SYSTEM_IMAGE" >/dev/null 2>&1 || true
+            if [ -s "$dst" ]; then
+              echo "EXTRACTED $path" >> ril-audit/system-ril-init-input-map.txt
+              echo "### $path" >> ril-audit/linkerconfig-inputs-summary.txt
+              grep -Ein 'service |interface |on |setprop|start |stop |class |user |group |disabled|oneshot|hwservicemanager|linkerconfig|rild|radio|ril' "$dst" >> ril-audit/linkerconfig-inputs-summary.txt || true
+            else
+              rm -f "$dst"
+              echo "NOT_FOUND $path" >> ril-audit/system-ril-init-input-map.txt
+            fi
+          done
           # Android APEX entries may appear as package files or expanded directories
           # in the extracted ext4 image. Record both forms; never assume a .apex suffix.
           : > ril-audit/system-apex-list.txt
@@ -530,6 +545,7 @@ jobs:
             cat ril-audit/linkerconfig-inputs-summary.txt 2>/dev/null || true
             cat ril-audit/linkerconfig-generator-strings.txt 2>/dev/null || true
             cat ril-audit/vendor-linkerconfig-input-map.txt ril-audit/vendor-linkerconfig-inputs-summary.txt 2>/dev/null || true
+            cat ril-audit/system-ril-init-input-map.txt 2>/dev/null || true
             echo
             echo "## Dynamic linker configuration"
             if [ -s ril-audit/system-runtime/ld.config.txt ]; then
