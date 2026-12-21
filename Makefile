@@ -31,6 +31,7 @@ NET_COLLECTOR_TEST = build/test-net-collector
 DATA_CONTROLLER_TEST = build/test-data-controller
 A205W_DATA_PROTOCOL_TEST = build/test-a205w-data-protocol
 DATA_CONTROL_MACHINE_TEST = build/test-data-control-machine
+SIM_UI_TEST = build/test-sim-ui
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -48,9 +49,9 @@ $(CTL): src/7ktelctl.c src/client.c src/apn.c include/7ktel/client.h include/7kt
 	mkdir -p build
 	$(CC) $(CFLAGS) src/7ktelctl.c src/client.c src/apn.c -o $@
 
-$(UI): src/7ktel-ui.c src/client.c include/7ktel/client.h include/7ktel/data_state.h
+$(UI): src/7ktel-ui.c src/sim_ui.c src/client.c include/7ktel/sim_ui.h include/7ktel/client.h include/7ktel/data_state.h
 	mkdir -p build
-	$(CC) $(CFLAGS) $(shell pkg-config --cflags sdl2 SDL2_ttf) src/7ktel-ui.c src/client.c src/apn.c -o $@ $(shell pkg-config --libs sdl2 SDL2_ttf)
+	$(CC) $(CFLAGS) $(shell pkg-config --cflags sdl2 SDL2_ttf) src/7ktel-ui.c src/sim_ui.c src/client.c src/apn.c -o $@ $(shell pkg-config --libs sdl2 SDL2_ttf)
 
 $(CLIENT_LIB): src/client.c src/apn.c include/7ktel/client.h include/7ktel/apn.h
 	mkdir -p build
@@ -142,6 +143,10 @@ $(DATA_CONTROL_MACHINE_TEST): tests/test_data_control_machine.c src/data_control
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_data_control_machine.c src/data_control_machine.c -o $@
 
+$(SIM_UI_TEST): tests/test_sim_ui.c src/sim_ui.c include/7ktel/sim_ui.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_sim_ui.c src/sim_ui.c -o $@
+
 check: all $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A205W_DATA_PROTOCOL_TEST) $(DATA_CONTROL_MACHINE_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(SIM_BRIDGE_PROTOCOL_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
@@ -165,6 +170,7 @@ check: all $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A2
 	./$(DATA_CONTROLLER_TEST)
 	./$(A205W_DATA_PROTOCOL_TEST)
 	./$(DATA_CONTROL_MACHINE_TEST)
+	./$(SIM_UI_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all
