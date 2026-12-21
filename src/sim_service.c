@@ -84,6 +84,16 @@ const struct ktel_sim_identity *ktel_sim_service_identity(
     return service ? &service->identity : NULL;
 }
 
+void ktel_sim_service_backend_unavailable(struct ktel_sim_service *service)
+{
+    if (!service || !service->events)
+        return;
+    (void)ktel_sim_state_set_evented(&service->state, KTEL_SIM_UNKNOWN,
+                                     service->events);
+    (void)ktel_sim_identity_clear_evented(&service->identity, service->events);
+    service->source = KTEL_SIM_SOURCE_OFFLINE;
+}
+
 int ktel_sim_service_apply_backend_snapshot(
     struct ktel_sim_service *service,
     const struct ktel_sim_snapshot *snapshot)
