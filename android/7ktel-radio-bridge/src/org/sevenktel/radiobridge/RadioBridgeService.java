@@ -65,7 +65,7 @@ public final class RadioBridgeService extends Service {
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
-        return builder.setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+        return builder.setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("7Ktel radio bridge")
                 .setContentText("SIM status relay active")
                 .setOngoing(true)
