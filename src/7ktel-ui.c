@@ -186,12 +186,12 @@ int main(int argc,char **argv) {
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
     char sim_state[32]="unknown",sim_source[32]="offline",sim_hardware[8]="false";
     char runtime_binder[24]="--/3",runtime_ipc[24]="--/2";
-    char sim_test_message[112]="Appuyer pour actualiser la detection SIM";
+    char sim_test_message[112]="Touchez Actualiser pour interroger le service radio";
     char ipv4[KTEL_DATA_IPV4_MAX+1u]="--",ipv6[KTEL_DATA_IPV6_MAX+1u]="--";
     char data_control[24]="unavailable",data_control_message[96]="";
     int data_backend_available=0;
     SDL_Color white={245,248,255,255},muted={160,176,198,255};
-    if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.1.0"); return 0; }
+    if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.2.0"); return 0; }
     if(argc!=1) { fprintf(stderr,"Usage: %s [--version]\n",argv[0]); return 2; }
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0) { fprintf(stderr,"%s\n",SDL_GetError()); return 1; }
     if(TTF_Init()!=0) { fprintf(stderr,"%s\n",TTF_GetError()); SDL_Quit(); return 1; }
@@ -360,23 +360,26 @@ int main(int argc,char **argv) {
             label(ren,font,"Enregistrer ne connecte pas la 4G.",24,1340,w-48,muted);
         } else if(current==SIM) {
             label(ren,font,"Carte SIM",22,130,w-44,white);
-            card(ren,font,22,184,w-44,160,"ETAT SIM",ktel_sim_ui_label(sim_state),
-                 strcmp(sim_hardware,"true")==0 ? "Lecture SIM authentifiee" :
-                 "Aucune lecture SIM materielle");
-            card(ren,font,22,360,w-44,160,"SOURCE",sim_source,
-                 "Origine du dernier etat SIM");
-            label(ren,font,"Binder / HwBinder / VndBinder : ",22,548,330,muted);
-            label(ren,font,runtime_binder,355,548,w-377,white);
-            label(ren,font,"Noeuds IPC modem presents : ",22,590,300,muted);
-            label(ren,font,runtime_ipc,325,590,w-347,white);
-            label(ren,font,"Inventaire de presence uniquement, aucun noeud ouvert.",22,640,w-44,muted);
-            rect(ren,22,720,w-44,90,35,82,115);
-            label(ren,font,"ACTUALISER LE DIAGNOSTIC RADIO",42,748,w-84,white);
-            label(ren,font,sim_test_message,22,840,w-44,muted);
-            label(ren,font,"Diagnostic local uniquement : aucune commande modem n’est envoyee.",22,910,w-44,muted);
+            rect(ren,22,184,w-44,210,27,43,64);
+            rect(ren,44,208,66,48,52,86,117);
+            label(ren,font,"SIM 1",130,210,w-174,muted);
+            label(ren,font,ktel_sim_ui_label(sim_state),44,278,w-88,white);
+            label(ren,font,strcmp(sim_hardware,"true")==0 ?
+                  "Lecture materielle confirmee" :
+                  "En attente du backend radio Alpine",44,338,w-88,muted);
+            label(ren,font,"INFORMATIONS DE LA CARTE",22,430,w-44,white);
+            card(ren,font,22,478,w-44,126,"ETAT",ktel_sim_ui_label(sim_state),
+                 "Etat communique par le service 7Ktel");
+            card(ren,font,22,620,w-44,126,"LECTURE MATERIELLE",
+                 strcmp(sim_hardware,"true")==0 ? "Disponible" : "Non disponible",
+                 "Aucune donnee SIM inventee");
+            rect(ren,22,790,w-44,90,35,82,115);
+            label(ren,font,"ACTUALISER L'ETAT DE LA CARTE SIM",42,818,w-84,white);
+            label(ren,font,sim_test_message,22,910,w-44,muted);
+            label(ren,font,"La detection physique sera affichee ici des que le pilote radio Alpine sera raccorde.",22,982,w-44,muted);
         } else {
             label(ren,font,"Reglages",22,130,w-44,white);
-            card(ren,font,22,184,w-44,140,"VERSION","0.1.0","Interface SDL2 tactile");
+            card(ren,font,22,184,w-44,140,"VERSION","0.2.0","Interface SDL2 tactile");
             card(ren,font,22,340,w-44,140,"ENTREES","Tactile + clavier","Fleches gauche/droite, Echap");
         }
         rect(ren,0,h-92,w,92,18,28,43);
