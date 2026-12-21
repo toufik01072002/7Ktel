@@ -19,8 +19,11 @@ maintained by the Android framework.
 
 Add this directory to the Android 11 source tree, include `product.mk` from
 the SM-A205W product configuration, and build with the matching Android 11
-Soong environment. `product.mk` adds `7KtelRadioBridge` to `PRODUCT_PACKAGES`. The module installs as a platform-signed
-privileged system_ext app and runs under `android.uid.system` (UID 1000).
+Soong environment. `product.mk` adds `7KtelRadioBridge` to `PRODUCT_PACKAGES`
+and installs `default-permissions-7ktel.xml` under
+`/system_ext/etc/default-permissions/` to pre-grant `READ_PHONE_STATE` to the
+preinstalled bridge. The module installs as a platform-signed privileged
+system_ext app and runs under `android.uid.system` (UID 1000).
 
 Runtime prerequisites:
 - Android `system_server` telephony services are running.
