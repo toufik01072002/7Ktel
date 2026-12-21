@@ -50,6 +50,19 @@ Implemented:
   operations are rejected rather than reported successful.
 - Native and Alpine AArch64 GitHub Actions validation.
 
+## Implemented SIM observer bridge (software path)
+
+- The daemon polls the privileged Android 11 companion over the abstract
+  `@7ktel-radio-sim` socket.
+- The peer UID is checked before a state line is accepted.
+- `status` reports `android_sim_bridge` and `hardware_access=true` only
+  while a valid Android framework SIM snapshot is being received; otherwise
+  it reports `offline` and `hardware_access=false`.
+- The daemon log distinguishes Android SIM observation from direct modem IPC.
+  The bridge does not expose subscriber identifiers.
+
+This is a read-only SIM-state bridge, not a complete radio backend.
+
 ## Not implemented
 
 - Verified A205W vendor RIL command dialect and transaction/event mapping.
