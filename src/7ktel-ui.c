@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include "7ktel/client.h"
 #include "7ktel/data_state.h"
+#include "7ktel/sim_ui.h"
 
 enum page { HOME, DATA, SIM, SETTINGS, APN_EDIT };
 static const char *fonts[] = {
@@ -103,15 +104,6 @@ static void sim_status(char *status,size_t status_cap,char *source,size_t source
     json_field(response,"source",source,source_cap,"offline");
     snprintf(hardware,hardware_cap,"%s",
              strstr(response,"\"hardware_access\":true") ? "true" : "false");
-}
-static const char *sim_label(const char *state) {
-    if (!strcmp(state,"absent")) return "Aucune carte detectee";
-    if (!strcmp(state,"not_ready")) return "Carte non prete";
-    if (!strcmp(state,"pin_required")) return "Code PIN requis";
-    if (!strcmp(state,"puk_required")) return "Code PUK requis";
-    if (!strcmp(state,"ready")) return "Carte SIM prete";
-    if (!strcmp(state,"error")) return "Erreur de lecture SIM";
-    return "Etat SIM inconnu";
 }
 static void apn_status(char *state,size_t state_cap,char *apn,size_t apn_cap,char *auth,size_t auth_cap) {
     char response[KTEL_CLIENT_RESPONSE_MAX];
@@ -240,7 +232,7 @@ int main(int argc,char **argv) {
                 sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                            sim_hardware,sizeof(sim_hardware));
                 if(strcmp(sim_hardware,"true")==0)
-                    snprintf(sim_test_message,sizeof(sim_test_message),"Lecture recue : %s",sim_label(sim_state));
+                    snprintf(sim_test_message,sizeof(sim_test_message),"Lecture recue : %s",ktel_sim_ui_label(sim_state));
                 else
                     snprintf(sim_test_message,sizeof(sim_test_message),"Pont Android indisponible - aucune lecture physique");
             } else if(current==DATA && y>=1200 && y<1280) {
