@@ -27,6 +27,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Install Android 11 compile API
+        uses: android-actions/setup-android@v3
+      - name: Compile Android bridge against API 30
+        run: |
+          set -eu
+          sdkmanager "platforms;android-30"
+          mkdir -p build/android-bridge
+          javac -cp "$ANDROID_HOME/platforms/android-30/android.jar" \
+            -d build/android-bridge \
+            $(find android/7ktel-radio-bridge/src -name '*.java' -print)
       - name: Compile and test SIM state mapping
         run: |
           set -eu
