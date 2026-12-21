@@ -261,29 +261,6 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         else
             send_error(fd, "internal_error");
     }
-    else if (strncmp(request, "7KTEL/1 sim-set-", 16) == 0) {
-        const char *name = request + 16;
-        enum ktel_sim_status status;
-        int rc = -EINVAL;
-        if (strcmp(name, "unknown") == 0) status = KTEL_SIM_UNKNOWN, rc = 0;
-        else if (strcmp(name, "absent") == 0) status = KTEL_SIM_ABSENT, rc = 0;
-        else if (strcmp(name, "not-ready") == 0) status = KTEL_SIM_NOT_READY, rc = 0;
-        else if (strcmp(name, "pin-required") == 0) status = KTEL_SIM_PIN_REQUIRED, rc = 0;
-        else if (strcmp(name, "puk-required") == 0) status = KTEL_SIM_PUK_REQUIRED, rc = 0;
-        else if (strcmp(name, "ready") == 0) status = KTEL_SIM_READY, rc = 0;
-        else if (strcmp(name, "error") == 0) status = KTEL_SIM_ERROR, rc = 0;
-        if (rc == 0)
-            rc = ktel_sim_service_set_status(sim_service, status);
-        if (rc == 0) {
-            int n = snprintf(sim_status, sizeof(sim_status),
-                "{\"api_version\":\"1\",\"updated\":true,\"sim\":\"%s\",\"source\":\"local_control\",\"hardware_access\":false}\n",
-                ktel_sim_status_name(ktel_sim_service_state(sim_service)->status));
-            if (n > 0 && (size_t)n < sizeof(sim_status)) response = sim_status;
-            else send_error(fd, "internal_error");
-        } else {
-            send_error(fd, rc == -EINVAL ? "invalid_sim_status" : "sim_update_failed");
-        }
-    }
     else if (strcmp(request, "7KTEL/1 sim-status") == 0) {
         int n = snprintf(sim_status, sizeof(sim_status),
             "{\"api_version\":\"1\",\"sim\":\"%s\","
