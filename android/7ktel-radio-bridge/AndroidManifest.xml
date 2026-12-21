@@ -3,7 +3,6 @@
     android:sharedUserId="android.uid.system">
 
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30" />
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
