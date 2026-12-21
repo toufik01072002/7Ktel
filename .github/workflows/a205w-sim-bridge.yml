@@ -1,0 +1,44 @@
+name: A205W Android SIM bridge checks
+
+on:
+  push:
+    branches:
+      - feature/transport-core-v1
+    paths:
+      - android/7ktel-radio-bridge/**
+      - tests/SimStateMapperTest.java
+      - .github/workflows/a205w-sim-bridge.yml
+  pull_request:
+    paths:
+      - android/7ktel-radio-bridge/**
+      - tests/SimStateMapperTest.java
+      - .github/workflows/a205w-sim-bridge.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mapper:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and test SIM state mapping
+        run: |
+          set -eu
+          mkdir -p build/sim-bridge-test
+          javac -d build/sim-bridge-test \
+            android/7ktel-radio-bridge/src/org/sevenktel/radiobridge/SimStateMapper.java \
+            tests/SimStateMapperTest.java
+          java -cp build/sim-bridge-test org.sevenktel.radiobridge.SimStateMapperTest
+      - name: Verify read-only bridge boundary
+        run: |
+          set -eu
+          grep -q 'new LocalServerSocket(SOCKET_NAME)' android/7ktel-radio-bridge/src/org/sevenktel/radiobridge/RadioBridgeService.java
+          grep -q 'getPeerCredentials().getUid() != 0' android/7ktel-radio-bridge/src/org/sevenktel/radiobridge/RadioBridgeService.java
+          grep -q 'telephony.getSimState(0)' android/7ktel-radio-bridge/src/org/sevenktel/radiobridge/RadioBridgeService.java
+          ! grep -R -E 'getIccId|getSubscriberId|supplyIccPin|supplyIccPuk|umts_ipc|umts_rfs' android/7ktel-radio-bridge
