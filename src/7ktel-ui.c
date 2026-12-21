@@ -92,18 +92,30 @@ static void json_field(const char *json,const char *key,char *out,size_t cap,con
     if (p[n]!='"') { snprintf(out,cap,"%s",fallback); return; }
     out[n]='\0';
 }
-static void sim_status(char *status,size_t status_cap,char *source,size_t source_cap,char *hardware,size_t hardware_cap) {
+static void sim_status(char *status,size_t status_cap,char *source,size_t source_cap,char *hardware,size_t hardware_cap,
+                       char *binder,size_t binder_cap,char *ipc,size_t ipc_cap) {
     char response[KTEL_CLIENT_RESPONSE_MAX];
+    char *end = NULL;
+    const char *field;
+    unsigned long value;
     if (ktel_client_request(NULL,"sim-status",response,sizeof(response)) != 0) {
         snprintf(status,status_cap,"unknown");
         snprintf(source,source_cap,"unavailable");
         snprintf(hardware,hardware_cap,"false");
+        snprintf(binder,binder_cap,"indisponible");
+        snprintf(ipc,ipc_cap,"indisponible");
         return;
     }
     json_field(response,"sim",status,status_cap,"unknown");
     json_field(response,"source",source,source_cap,"offline");
     snprintf(hardware,hardware_cap,"%s",
              strstr(response,"\"hardware_access\":true") ? "true" : "false");
+    field = strstr(response,"\"binder_nodes\":");
+    value = field ? strtoul(field + 15,&end,10) : 0;
+    snprintf(binder,binder_cap,"%lu/3",value <= 3 ? value : 0);
+    field = strstr(response,"\"modem_ipc_nodes\":");
+    value = field ? strtoul(field + 17,&end,10) : 0;
+    snprintf(ipc,ipc_cap,"%lu/2",value <= 2 ? value : 0);
 }
 static void apn_status(char *state,size_t state_cap,char *apn,size_t apn_cap,char *auth,size_t auth_cap) {
     char response[KTEL_CLIENT_RESPONSE_MAX];
@@ -173,6 +185,7 @@ int main(int argc,char **argv) {
     char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
     char sim_state[32]="unknown",sim_source[32]="offline",sim_hardware[8]="false";
+    char runtime_binder[24]="--/3",runtime_ipc[24]="--/2";
     char sim_test_message[112]="Appuyer pour actualiser la detection SIM";
     char ipv4[KTEL_DATA_IPV4_MAX+1u]="--",ipv6[KTEL_DATA_IPV6_MAX+1u]="--";
     char data_control[24]="unavailable",data_control_message[96]="";
@@ -230,7 +243,8 @@ int main(int argc,char **argv) {
             } else if(current==SIM && y>=720 && y<810) {
                 refresh=0;
                 sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
-                           sim_hardware,sizeof(sim_hardware));
+                           sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
+                           runtime_ipc,sizeof(runtime_ipc));
                 if(strcmp(sim_hardware,"true")==0)
                     snprintf(sim_test_message,sizeof(sim_test_message),"Lecture recue : %s",ktel_sim_ui_label(sim_state));
                 else
@@ -353,7 +367,11 @@ int main(int argc,char **argv) {
             label(ren,font,"Pont Android:",22,548,190,muted);
             label(ren,font,strcmp(sim_hardware,"true")==0 ? "Connecte" : "Non connecte",
                   220,548,w-242,white);
-            label(ren,font,"Identifiants SIM non affiches",22,610,w-44,muted);
+            label(ren,font,"Binder / HwBinder / VndBinder : ",22,548,330,muted);
+            label(ren,font,runtime_binder,355,548,w-377,white);
+            label(ren,font,"Noeuds IPC modem presents : ",22,590,300,muted);
+            label(ren,font,runtime_ipc,325,590,w-347,white);
+            label(ren,font,"Inventaire de presence uniquement, aucun noeud ouvert.",22,640,w-44,muted);
             rect(ren,22,720,w-44,90,35,82,115);
             label(ren,font,"ACTUALISER / TESTER LA SIM",42,748,w-84,white);
             label(ren,font,sim_test_message,22,840,w-44,muted);
