@@ -91,6 +91,19 @@ static void json_field(const char *json,const char *key,char *out,size_t cap,con
     if (p[n]!='"') { snprintf(out,cap,"%s",fallback); return; }
     out[n]='\0';
 }
+static void sim_status(char *status,size_t status_cap,char *source,size_t source_cap,char *hardware,size_t hardware_cap) {
+    char response[KTEL_CLIENT_RESPONSE_MAX];
+    if (ktel_client_request(NULL,"sim-status",response,sizeof(response)) != 0) {
+        snprintf(status,status_cap,"unknown");
+        snprintf(source,source_cap,"unavailable");
+        snprintf(hardware,hardware_cap,"false");
+        return;
+    }
+    json_field(response,"sim",status,status_cap,"unknown");
+    json_field(response,"source",source,source_cap,"offline");
+    snprintf(hardware,hardware_cap,"%s",
+             strstr(response,"\"hardware_access\":true") ? "true" : "false");
+}
 static void apn_status(char *state,size_t state_cap,char *apn,size_t apn_cap,char *auth,size_t auth_cap) {
     char response[KTEL_CLIENT_RESPONSE_MAX];
     if (ktel_client_request(NULL,"apn-status",response,sizeof(response))!=0) {
@@ -158,6 +171,7 @@ int main(int argc,char **argv) {
     char ifname[16],state[32],carrier[16],rx[32],tx[32];
     char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
+    char sim_state[32]="unknown",sim_source[32]="offline",sim_hardware[8]="false";
     char ipv4[KTEL_DATA_IPV4_MAX+1u]="--",ipv6[KTEL_DATA_IPV6_MAX+1u]="--";
     char data_control[24]="unavailable",data_control_message[96]="";
     int data_backend_available=0;
@@ -251,6 +265,8 @@ int main(int argc,char **argv) {
             apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
             data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
             data_backend_available=data_control_status(data_control,sizeof(data_control));
+            sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
+                       sim_hardware,sizeof(sim_hardware));
             refresh=SDL_GetTicks();
         }
         rect(ren,0,0,w,h,12,19,30);
@@ -319,8 +335,15 @@ int main(int argc,char **argv) {
             label(ren,font,"Enregistrer ne connecte pas la 4G.",24,1340,w-48,muted);
         } else if(current==SIM) {
             label(ren,font,"Carte SIM",22,130,w-44,white);
-            card(ren,font,22,184,w-44,160,"ETAT SIM","Non verifiee","Backend modem reel requis");
-            card(ren,font,22,360,w-44,160,"IDENTITE","Protegee","Aucun ICCID ou IMSI affiche");
+            card(ren,font,22,184,w-44,160,"ETAT SIM",sim_state,
+                 strcmp(sim_hardware,"true")==0 ? "Source materielle connectee" :
+                 "Aucune lecture modem materielle");
+            card(ren,font,22,360,w-44,160,"SOURCE",sim_source,
+                 "Origine du dernier etat SIM");
+            label(ren,font,"Materiel:",22,548,150,muted);
+            label(ren,font,strcmp(sim_hardware,"true")==0 ? "Disponible" : "Non connecte",
+                  180,548,w-202,white);
+            label(ren,font,"ICCID / IMSI proteges",22,610,w-44,muted);
         } else {
             label(ren,font,"Reglages",22,130,w-44,white);
             card(ren,font,22,184,w-44,140,"VERSION","0.1.0","Interface SDL2 tactile");
