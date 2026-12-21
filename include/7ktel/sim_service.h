@@ -44,6 +44,7 @@ const struct ktel_sim_state *ktel_sim_service_state(
     const struct ktel_sim_service *service);
 const struct ktel_sim_identity *ktel_sim_service_identity(
     const struct ktel_sim_service *service);
+void ktel_sim_service_backend_unavailable(struct ktel_sim_service *service);
 int ktel_sim_service_apply_backend_snapshot(
     struct ktel_sim_service *service,
     const struct ktel_sim_snapshot *snapshot);
