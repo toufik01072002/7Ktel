@@ -7,11 +7,3 @@ android_app {
     certificate: "platform",
     system_ext_specific: true,
 }
-
-prebuilt_etc {
-    name: "7ktel-radio-bridge-privapp-permissions",
-    src: "privapp-permissions-7ktel.xml",
-    filename: "privapp-permissions-7ktel.xml",
-    sub_dir: "permissions",
-    system_ext_specific: true,
-}
