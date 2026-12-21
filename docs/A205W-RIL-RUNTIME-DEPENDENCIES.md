@@ -850,3 +850,59 @@ No APK has been installed, no Android framework service or RIL process has
 been launched, and no modem IPC, SIM, call, SMS, USSD, or LTE data operation
 has been performed. The successful workflow is firmware extraction and
 static metadata validation only.
+
+
+## Exact firmware audit correction and package inventory (run 50912620817)
+
+The corrected GitHub Actions run 50912620817 completed successfully against
+the exact A205WVLSCCWD1 AP and matching CSC. Artifact 17486262607 confirms
+that the Samsung telephony package directories contain these exact APKs:
+
+- `TeleService.apk` (2,089,175 bytes)
+- `SecTelephonyProvider.apk` (804,998 bytes)
+- `TelephonyUI.apk` (23,314,643 bytes)
+- `Telecom.apk` (8,044,849 bytes)
+- `imsservice.apk` (4,469,312 bytes)
+- `CarrierDefaultApp.apk` (37,752 bytes)
+- `SimAppDialog.apk` (210,863 bytes)
+
+The exact system framework JARs and these seven APKs are therefore present.
+This is a filename/presence inventory; APK manifests, package IDs, signing
+certificates, runtime dependencies, and Soong compatibility have not yet
+been validated. APK payloads were not uploaded.
+
+The matching CSC contains a standalone sparse `product.img.lz4`. Its
+filesystem root contains `build.prop` (168 bytes), `etc/init/init.rc`,
+`app`, `omc`, and `sipdb`; it has no `/apex`, `/etc/vintf`, or
+`/etc/permissions` directory. The extracted product build.prop yielded no
+`ro.product.vndk.version` or other VNDK/Treble property. The product VNDK
+input remains unknown; do not substitute vendor `ro.vndk.version=30`
+for the product value.
+
+### Recursive ELF audit correction
+
+The run's vendor candidate walk visited 50 ELF objects and reported four
+unresolved names: `ld-android.so`, `libcgrouprc.so`,
+`libselinux.so`, and `libvndksupport.so`. This is not evidence that
+these files are absent. The system image directory inventory shows the
+three latter libraries in `/system/lib64`; however, the current vendor
+resolver deliberately excludes non-public system libraries unless the
+generated vendor namespace permits them. `ld-android.so` is exposed via
+the Android runtime APEX and requires correct symlink/namespace resolution.
+
+A separate audit bug was found: the workflow extracted
+`hwservicemanager` and `servicemanager` only temporarily for their direct
+DT_NEEDED report, then deleted those files before the recursive closure
+script used them. Consequently the reported system-manager closure
+`visited=0` was invalid/incomplete, not a clean result. Commit
+`b4f4fc0bc251a5b56233c5bb2308283ce7ca4af1` fixes the workflow to retain
+these ELF files only in the ephemeral runner under `/tmp/a20-elf`, then
+seed the recursive closure from those exact files. The next Actions run
+must validate the correction.
+
+No linker namespace is yet reproduced. No guessed search/permitted paths,
+fake ICU library, musl substitute, or placeholder Android runtime is
+acceptable. The next gate is a corrected recursive closure for both Android
+service managers, exact runtime-APEX symlink targets, and an evidence-based
+interpretation of the vendor namespace. No Android service or RIL process
+has been executed; no SIM, call, SMS, USSD, or LTE operation has been tested.
