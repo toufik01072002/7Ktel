@@ -114,7 +114,7 @@ static void sim_status(char *status,size_t status_cap,char *source,size_t source
     value = field ? strtoul(field + 15,&end,10) : 0;
     snprintf(binder,binder_cap,"%lu/3",value <= 3 ? value : 0);
     field = strstr(response,"\"modem_ipc_nodes\":");
-    value = field ? strtoul(field + 17,&end,10) : 0;
+    value = field ? strtoul(field + 18,&end,10) : 0;
     snprintf(ipc,ipc_cap,"%lu/2",value <= 2 ? value : 0);
 }
 static void apn_status(char *state,size_t state_cap,char *apn,size_t apn_cap,char *auth,size_t auth_cap) {
@@ -290,7 +290,8 @@ int main(int argc,char **argv) {
             data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
             data_backend_available=data_control_status(data_control,sizeof(data_control));
             sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
-                       sim_hardware,sizeof(sim_hardware));
+                        sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
+                        runtime_ipc,sizeof(runtime_ipc));
             refresh=SDL_GetTicks();
         }
         rect(ren,0,0,w,h,12,19,30);
