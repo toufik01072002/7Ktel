@@ -1,7 +1,9 @@
 # 7Ktel Android SIM bridge
 
-This is a privileged, read-only Android 11 companion for the SM-A205W
-compatibility runtime. It does **not** open Samsung IPC devices and does not
+This is a privileged, read-only Android companion for the SM-A205W
+compatibility runtime. Its manifest minimum is API 30 (Android 11); it must be
+built in the same Soong platform tree as the Android ROM installed on the
+phone (including Android 15-based crDroid builds). It does **not** open Samsung IPC devices and does not
 register a second HIDL `IRadioResponse` callback.
 
 ## Data path
@@ -17,9 +19,10 @@ maintained by the Android framework.
 
 ## Build and installation
 
-Add this directory to the Android 11 source tree, include `product.mk` from
-the SM-A205W product configuration, and build with the matching Android 11
-Soong environment. `product.mk` adds `7KtelRadioBridge` to `PRODUCT_PACKAGES`
+Add this directory to the Android source tree used to build the SM-A205W ROM,
+include `product.mk` from the device product configuration, and build with
+that ROM's matching Soong environment. Do not build it against a different
+platform tree and then assume its privileged-app integration is compatible. `product.mk` adds `7KtelRadioBridge` to `PRODUCT_PACKAGES`
 and installs `default-permissions-7ktel.xml` under
 `/system_ext/etc/default-permissions/` to pre-grant `READ_PHONE_STATE` to the
 preinstalled bridge. The module installs as a platform-signed privileged
