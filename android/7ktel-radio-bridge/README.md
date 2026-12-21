@@ -17,9 +17,9 @@ maintained by the Android framework.
 
 ## Build and installation
 
-Add this directory to the Android 11 source tree and include
-`7KtelRadioBridge` in the product's `PRODUCT_PACKAGES`. Build with the
-matching Android 11 Soong environment. The module installs as a platform-signed
+Add this directory to the Android 11 source tree, include `product.mk` from
+the SM-A205W product configuration, and build with the matching Android 11
+Soong environment. `product.mk` adds `7KtelRadioBridge` to `PRODUCT_PACKAGES`. The module installs as a platform-signed
 privileged system_ext app and runs under `android.uid.system` (UID 1000).
 
 Runtime prerequisites:
