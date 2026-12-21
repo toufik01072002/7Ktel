@@ -245,6 +245,49 @@ jobs:
           fi
           debugfs -R "stats" "$SYSTEM_IMAGE" > ril-audit/system-fs-stats.txt 2>&1 || true
           debugfs -R "ls -p /" "$SYSTEM_IMAGE" > ril-audit/system-root-list.txt 2>&1 || true
+          # Inventory the exact framework pieces needed by the Android telephony observer.
+          # Only directory listings and presence metadata are uploaded; APK/JAR payloads stay ephemeral.
+          : > ril-audit/android-framework-dir-map.txt
+          for dir in \
+            /system/framework \
+            /system/app /system/priv-app \
+            /system_ext/app /system_ext/priv-app \
+            /product/app /product/priv-app; do
+            safe="$(echo "$dir" | tr '/' '_')"
+            out="ril-audit/android-framework-dir-${safe}.txt"
+            debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" > "$out" 2>&1 || true
+            if grep -qE 'services[.]jar|framework[.]jar|telephony|phone|TeleService|Telephony' "$out"; then
+              echo "RELEVANT_DIRECTORY $dir $out" >> ril-audit/android-framework-dir-map.txt
+            else
+              echo "INSPECTED_DIRECTORY $dir $out" >> ril-audit/android-framework-dir-map.txt
+            fi
+          done
+          : > ril-audit/android-telephony-framework-presence.txt
+          for path in \
+            /system/framework/framework.jar \
+            /system/framework/services.jar \
+            /system/framework/telephony-common.jar \
+            /system/framework/telephony-ext.jar \
+            /system/framework/telecom.jar \
+            /system/priv-app/TeleService/TeleService.apk \
+            /system/app/TeleService/TeleService.apk \
+            /system_ext/priv-app/TeleService/TeleService.apk \
+            /system_ext/app/TeleService/TeleService.apk \
+            /system/priv-app/TelephonyProvider/TelephonyProvider.apk \
+            /system/app/TelephonyProvider/TelephonyProvider.apk; do
+            if debugfs -R "stat $path" "$SYSTEM_IMAGE" 2>&1 | grep -q 'Inode:'; then
+              echo "PRESENT $path" >> ril-audit/android-telephony-framework-presence.txt
+            else
+              echo "NOT_FOUND $path" >> ril-audit/android-telephony-framework-presence.txt
+            fi
+          done
+          : > ril-audit/android-phone-package-find.txt
+          for root in /system/app /system/priv-app /system_ext/app /system_ext/priv-app /product/app /product/priv-app; do
+            echo "### $root" >> ril-audit/android-phone-package-find.txt
+            debugfs -R "find $root -name TeleService.apk" "$SYSTEM_IMAGE" >> ril-audit/android-phone-package-find.txt 2>&1 || true
+            debugfs -R "find $root -name com.android.phone.apk" "$SYSTEM_IMAGE" >> ril-audit/android-phone-package-find.txt 2>&1 || true
+          done
+          echo "Framework inventory records paths and file presence only; no APK/JAR binaries are uploaded." | tee ril-audit/android-framework-inventory-policy.txt
           for apex_dir in /apex /system/apex; do
             echo "### $apex_dir" >> ril-audit/system-apex-list.txt
             debugfs -R "ls -p $apex_dir" "$SYSTEM_IMAGE" >> ril-audit/system-apex-list.txt 2>&1 || true
