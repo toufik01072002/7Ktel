@@ -45,6 +45,20 @@ jobs:
             android/7ktel-radio-bridge/src/org/sevenktel/radiobridge/SimStateMapper.java \
             tests/SimStateMapperTest.java
           java -cp build/sim-bridge-test org.sevenktel.radiobridge.SimStateMapperTest
+      - name: Validate pre-granted SIM permission integration
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("android/7ktel-radio-bridge/default-permissions-7ktel.xml").getroot()
+          assert root.tag == "exceptions"
+          exception = root.find("exception[@package='org.sevenktel.radiobridge']")
+          assert exception is not None
+          permission = exception.find("permission[@name='android.permission.READ_PHONE_STATE']")
+          assert permission is not None and permission.get("fixed") == "true"
+          PY
+          grep -q 'default-permissions-7ktel.xml' android/7ktel-radio-bridge/product.mk
+          grep -q 'TARGET_COPY_OUT_SYSTEM_EXT' android/7ktel-radio-bridge/product.mk
       - name: Verify read-only bridge boundary
         run: |
           set -eu
