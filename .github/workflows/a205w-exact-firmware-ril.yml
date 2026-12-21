@@ -281,11 +281,35 @@ jobs:
               echo "NOT_FOUND $path" >> ril-audit/android-telephony-framework-presence.txt
             fi
           done
+          # debugfs has no recursive "find" command. Inspect the exact Samsung
+          # telephony package directories with supported ls/stat operations.
           : > ril-audit/android-phone-package-find.txt
-          for root in /system/app /system/priv-app /system_ext/app /system_ext/priv-app /product/app /product/priv-app; do
-            echo "### $root" >> ril-audit/android-phone-package-find.txt
-            debugfs -R "find $root -name TeleService.apk" "$SYSTEM_IMAGE" >> ril-audit/android-phone-package-find.txt 2>&1 || true
-            debugfs -R "find $root -name com.android.phone.apk" "$SYSTEM_IMAGE" >> ril-audit/android-phone-package-find.txt 2>&1 || true
+          for dir in \
+            /system/priv-app/TeleService \
+            /system/priv-app/SecTelephonyProvider \
+            /system/priv-app/TelephonyUI \
+            /system/priv-app/Telecom \
+            /system/priv-app/imsservice \
+            /system/app/CarrierDefaultApp \
+            /system/app/SimAppDialog \
+            /system_ext/priv-app/CarrierConfig; do
+            echo "### $dir" >> ril-audit/android-phone-package-find.txt
+            debugfs -R "ls -p $dir" "$SYSTEM_IMAGE" >> ril-audit/android-phone-package-find.txt 2>&1 || true
+          done
+          : > ril-audit/android-telephony-apk-presence.txt
+          for path in \
+            /system/priv-app/TeleService/TeleService.apk \
+            /system/priv-app/SecTelephonyProvider/SecTelephonyProvider.apk \
+            /system/priv-app/TelephonyUI/TelephonyUI.apk \
+            /system/priv-app/Telecom/Telecom.apk \
+            /system/priv-app/imsservice/imsservice.apk \
+            /system/app/CarrierDefaultApp/CarrierDefaultApp.apk \
+            /system/app/SimAppDialog/SimAppDialog.apk; do
+            if debugfs -R "stat $path" "$SYSTEM_IMAGE" 2>&1 | grep -q 'Inode:'; then
+              echo "PRESENT $path" >> ril-audit/android-telephony-apk-presence.txt
+            else
+              echo "NOT_FOUND $path" >> ril-audit/android-telephony-apk-presence.txt
+            fi
           done
           echo "Framework inventory records paths and file presence only; no APK/JAR binaries are uploaded." | tee ril-audit/android-framework-inventory-policy.txt
           for apex_dir in /apex /system/apex; do
@@ -836,6 +860,8 @@ jobs:
             ril-audit/*.log
             ril-audit/system-init/*
             ril-audit/android-system-runtime-inventory.txt
+            ril-audit/android-telephony-apk-presence.txt
+            ril-audit/android-phone-package-find.txt
             ril-audit/system-extraction-status.txt
             ril-audit/system-runtime-extract-map.txt
             ril-audit/system-image-type.txt
