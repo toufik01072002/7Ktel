@@ -104,6 +104,15 @@ static void sim_status(char *status,size_t status_cap,char *source,size_t source
     snprintf(hardware,hardware_cap,"%s",
              strstr(response,"\"hardware_access\":true") ? "true" : "false");
 }
+static const char *sim_label(const char *state) {
+    if (!strcmp(state,"absent")) return "Aucune carte detectee";
+    if (!strcmp(state,"not_ready")) return "Carte non prete";
+    if (!strcmp(state,"pin_required")) return "Code PIN requis";
+    if (!strcmp(state,"puk_required")) return "Code PUK requis";
+    if (!strcmp(state,"ready")) return "Carte SIM prete";
+    if (!strcmp(state,"error")) return "Erreur de lecture SIM";
+    return "Etat SIM inconnu";
+}
 static void apn_status(char *state,size_t state_cap,char *apn,size_t apn_cap,char *auth,size_t auth_cap) {
     char response[KTEL_CLIENT_RESPONSE_MAX];
     if (ktel_client_request(NULL,"apn-status",response,sizeof(response))!=0) {
@@ -172,6 +181,7 @@ int main(int argc,char **argv) {
     char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
     char sim_state[32]="unknown",sim_source[32]="offline",sim_hardware[8]="false";
+    char sim_test_message[112]="Appuyer pour actualiser la detection SIM";
     char ipv4[KTEL_DATA_IPV4_MAX+1u]="--",ipv6[KTEL_DATA_IPV6_MAX+1u]="--";
     char data_control[24]="unavailable",data_control_message[96]="";
     int data_backend_available=0;
@@ -225,6 +235,14 @@ int main(int argc,char **argv) {
                              "Echec de commande - etat non confirme");
                     refresh=0;
                 }
+            } else if(current==SIM && y>=720 && y<810) {
+                refresh=0;
+                sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
+                           sim_hardware,sizeof(sim_hardware));
+                if(strcmp(sim_hardware,"true")==0)
+                    snprintf(sim_test_message,sizeof(sim_test_message),"Lecture recue : %s",sim_label(sim_state));
+                else
+                    snprintf(sim_test_message,sizeof(sim_test_message),"Pont Android indisponible - aucune lecture physique");
             } else if(current==DATA && y>=1200 && y<1280) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
             } else if(current==APN_EDIT && y>=190 && y<710) {
@@ -277,7 +295,7 @@ int main(int argc,char **argv) {
         if(current==HOME) {
             label(ren,font,"Vue generale",22,130,w-44,white);
             card(ren,font,22,176,(w-58)/2,148,"MODEM","Non integre","Materiel non connecte");
-            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM","Non verifiee","Lecture physique indisponible");
+            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",sim_label(sim_state),strcmp(sim_hardware,"true")==0?"Pont Android actif":"En attente du pont Android");
             card(ren,font,22,340,(w-58)/2,148,"RESEAU","Non confirme","Enregistrement non disponible");
             card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"DONNEES 4G","Inactive","Aucune session confirmee");
             rect(ren,22,510,w-44,100,35,48,67);
@@ -335,15 +353,19 @@ int main(int argc,char **argv) {
             label(ren,font,"Enregistrer ne connecte pas la 4G.",24,1340,w-48,muted);
         } else if(current==SIM) {
             label(ren,font,"Carte SIM",22,130,w-44,white);
-            card(ren,font,22,184,w-44,160,"ETAT SIM",sim_state,
-                 strcmp(sim_hardware,"true")==0 ? "Source materielle connectee" :
-                 "Aucune lecture modem materielle");
+            card(ren,font,22,184,w-44,160,"ETAT SIM",sim_label(sim_state),
+                 strcmp(sim_hardware,"true")==0 ? "Pont Android authentifie" :
+                 "En attente du pont Android");
             card(ren,font,22,360,w-44,160,"SOURCE",sim_source,
                  "Origine du dernier etat SIM");
-            label(ren,font,"Materiel:",22,548,150,muted);
-            label(ren,font,strcmp(sim_hardware,"true")==0 ? "Disponible" : "Non connecte",
-                  180,548,w-202,white);
-            label(ren,font,"ICCID / IMSI proteges",22,610,w-44,muted);
+            label(ren,font,"Pont Android:",22,548,190,muted);
+            label(ren,font,strcmp(sim_hardware,"true")==0 ? "Connecte" : "Non connecte",
+                  220,548,w-242,white);
+            label(ren,font,"Identifiants SIM non affiches",22,610,w-44,muted);
+            rect(ren,22,720,w-44,90,35,82,115);
+            label(ren,font,"ACTUALISER / TESTER LA SIM",42,748,w-84,white);
+            label(ren,font,sim_test_message,22,840,w-44,muted);
+            label(ren,font,"Le test interroge le pont Android, sans simuler de carte.",22,910,w-44,muted);
         } else {
             label(ren,font,"Reglages",22,130,w-44,white);
             card(ren,font,22,184,w-44,140,"VERSION","0.1.0","Interface SDL2 tactile");
