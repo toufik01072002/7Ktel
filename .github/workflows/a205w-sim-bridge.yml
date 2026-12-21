@@ -76,10 +76,10 @@ jobs:
                   "android.permission.FOREGROUND_SERVICE"} <= permissions
           app = manifest.find("application")
           assert app is not None
-          service = app.find("service[@android:name='.RadioBridgeService']", ns)
+          service = app.find("service[@a:name='.RadioBridgeService']", ns)
           assert service is not None
           assert service.get("{%s}exported" % ns['a']) == "false"
-          receiver = app.find("receiver[@android:name='.BootReceiver']", ns)
+          receiver = app.find("receiver[@a:name='.BootReceiver']", ns)
           assert receiver is not None
           assert receiver.get("{%s}exported" % ns['a']) == "true"
           actions = {a.get("{%s}name" % ns['a']) for a in receiver.findall(".//action", ns)}
