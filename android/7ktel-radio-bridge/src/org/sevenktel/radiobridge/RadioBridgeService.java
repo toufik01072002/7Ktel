@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
-import android.net.LocalSocketAddress;
 import android.os.Build;
 import android.os.IBinder;
 import android.telephony.TelephonyManager;
@@ -75,11 +74,11 @@ public final class RadioBridgeService extends Service {
 
     private void serve() {
         while (!stopping) {
-            try (LocalServerSocket listener = new LocalServerSocket(
-                    new LocalSocketAddress(SOCKET_NAME, LocalSocketAddress.Namespace.ABSTRACT))) {
+            try (LocalServerSocket listener = new LocalServerSocket(SOCKET_NAME)) {
                 server = listener;
                 while (!stopping) {
                     try (LocalSocket client = listener.accept()) {
+                        if (client.getPeerCredentials().getUid() != 0) continue;
                         writeStatus(client);
                     } catch (IOException e) {
                         if (!stopping) android.util.Log.w("7KtelRadioBridge",
