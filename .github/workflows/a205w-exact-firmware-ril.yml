@@ -602,21 +602,23 @@ jobs:
             fi
           done
           : > ril-audit/service-manager-elf-audit.txt
+          mkdir -p /tmp/a20-elf/system-managers
           for path in /system/bin/linkerconfig /system/bin/hwservicemanager /system/bin/servicemanager; do
             name="$(basename "$path")"
-            tmp="ril-audit/system-runtime/audit-$name"
+            tmp="/tmp/a20-elf/system-managers/$name"
             if debugfs -R "dump $path $tmp" "$SYSTEM_IMAGE" >/dev/null 2>&1 && [ -s "$tmp" ]; then
               {
                 echo "PRESENT $path"
                 file "$tmp"
                 readelf -d "$tmp" 2>&1 | grep -E 'NEEDED|SONAME|RPATH|RUNPATH' || true
               } >> ril-audit/service-manager-elf-audit.txt
-              rm -f "$tmp"
             else
               rm -f "$tmp"
               echo "NOT_FOUND $path" >> ril-audit/service-manager-elf-audit.txt
             fi
           done
+          # Preserve actual manager ELF files in the ephemeral runner so the
+          # recursive closure below can traverse them; never upload binaries.
           python3 - <<'PY'
           import os, re, subprocess
           roots = {
@@ -688,8 +690,8 @@ jobs:
               "ril-audit/extracted/secril_config_svc",
           ]
           system_seeds = [
-              "ril-audit/system-runtime/audit-hwservicemanager",
-              "ril-audit/system-runtime/audit-servicemanager",
+              "/tmp/a20-elf/system-managers/hwservicemanager",
+              "/tmp/a20-elf/system-managers/servicemanager",
           ]
           vendor_lines, vendor_unresolved, vendor_seen = closure(
               "Samsung vendor radio namespace",
