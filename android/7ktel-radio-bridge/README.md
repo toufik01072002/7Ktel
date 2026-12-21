@@ -1,0 +1,48 @@
+# 7Ktel Android SIM bridge
+
+This is a privileged, read-only Android 11 companion for the SM-A205W
+compatibility runtime. It does **not** open Samsung IPC devices and does not
+register a second HIDL `IRadioResponse` callback.
+
+## Data path
+
+`Samsung RIL / Radio HAL -> Android telephony framework -> TelephonyManager.getSimState(0) -> 7KtelRadioBridge -> abstract AF_UNIX socket -> 7ktel-modemd`
+
+The bridge intentionally uses the existing Android telephony framework rather
+than calling `IRadio.setResponseFunctions()` itself. That HIDL method installs
+the response callback used by the active RIL client; a second independent
+registration could steal callbacks from Android telephony and break radio
+operation. The app is therefore a read-only observer of the state already
+maintained by the Android framework.
+
+## Build and installation
+
+Add this directory to the Android 11 source tree and include
+`7KtelRadioBridge` in the product's `PRODUCT_PACKAGES`. Build with the
+matching Android 11 Soong environment. The module installs as a platform-signed
+privileged system_ext app and runs under `android.uid.system` (UID 1000).
+
+Runtime prerequisites:
+- Android `system_server` telephony services are running.
+- The firmware-matched `com.android.phone` / RIL stack is active and remains
+  the sole owner of Samsung modem IPC.
+- The app is installed in `/system_ext/priv-app` and Android package-manager
+  scans it at boot.
+- Android and Alpine share the same Linux network namespace, because Linux
+  abstract Unix sockets are scoped to a network namespace.
+
+The app starts at boot as a foreground service. It accepts only root-owned
+clients (peer UID 0) and returns one line per connection:
+`7KTEL-SIM/1 <state>\n`.
+
+Supported states are `absent`, `not_ready`, `pin_required`,
+`puk_required`, `ready`, and `error`. It never reads or emits ICCID,
+IMSI, PIN, PUK, or other subscriber identifiers.
+
+## Important limitation
+
+This source and its host-side state-mapping tests are committed. The APK has
+not yet been built inside the exact Android 11 A205W runtime, installed, or
+tested against a physical SIM. A GitHub host test does not validate Android
+framework startup, SELinux policy, package installation, socket namespace
+sharing, or the modem.
