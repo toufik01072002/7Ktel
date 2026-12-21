@@ -287,7 +287,7 @@ int main(int argc,char **argv) {
         if(current==HOME) {
             label(ren,font,"Vue generale",22,130,w-44,white);
             card(ren,font,22,176,(w-58)/2,148,"MODEM","Non integre","Materiel non connecte");
-            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",sim_label(sim_state),strcmp(sim_hardware,"true")==0?"Pont Android actif":"En attente du pont Android");
+            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",ktel_sim_ui_label(sim_state),strcmp(sim_hardware,"true")==0?"Pont Android actif":"En attente du pont Android");
             card(ren,font,22,340,(w-58)/2,148,"RESEAU","Non confirme","Enregistrement non disponible");
             card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"DONNEES 4G","Inactive","Aucune session confirmee");
             rect(ren,22,510,w-44,100,35,48,67);
@@ -345,7 +345,7 @@ int main(int argc,char **argv) {
             label(ren,font,"Enregistrer ne connecte pas la 4G.",24,1340,w-48,muted);
         } else if(current==SIM) {
             label(ren,font,"Carte SIM",22,130,w-44,white);
-            card(ren,font,22,184,w-44,160,"ETAT SIM",sim_label(sim_state),
+            card(ren,font,22,184,w-44,160,"ETAT SIM",ktel_sim_ui_label(sim_state),
                  strcmp(sim_hardware,"true")==0 ? "Pont Android authentifie" :
                  "En attente du pont Android");
             card(ren,font,22,360,w-44,160,"SOURCE",sim_source,
