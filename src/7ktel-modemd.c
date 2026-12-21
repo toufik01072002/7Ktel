@@ -166,10 +166,10 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
     const struct ktel_sim_identity *identity = ktel_sim_service_identity(sim_service);
     if (strcmp(request, "7KTEL/1 status") == 0) {
         int n = snprintf(daemon_status_json, sizeof(daemon_status_json),
-            "{\\"api_version\\":\\"1\\",\\"service\\":\\"7ktel-modemd\\","
-            "\\"version\\":\\"" VERSION "\\",\\"mode\\":\\"%s\\","
-            "\\"hardware_access\\":%s,\\"transport\\":\\"%s\\","
-            "\\"sim_source\\":\\"%s\\"}\\n",
+            "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
+            "\"version\":\"" VERSION "\",\"mode\":\"%s\","
+            "\"hardware_access\":%s,\"transport\":\"%s\","
+            "\"sim_source\":\"%s\"}\n",
             sim_hardware_access ? "android_sim_bridge" : "offline",
             sim_hardware_access ? "true" : "false",
             sim_hardware_access ? "android_framework_bridge" : "unavailable",
