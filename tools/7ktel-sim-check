@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+
+CTL="${7KTELCTL:-/usr/bin/7ktelctl}"
+SOCKET="${1:-/run/7ktel/modemd.sock}"
+ATTEMPTS="${2:-15}"
+
+case "$SOCKET" in
+    /*) ;;
+    *) echo "SIM check: socket path must be absolute" >&2; exit 2 ;;
+esac
+case "$ATTEMPTS" in
+    ''|*[!0-9]*) echo "SIM check: attempts must be an integer" >&2; exit 2 ;;
+esac
+[ -x "$CTL" ] || { echo "SIM check: 7ktelctl not executable: $CTL" >&2; exit 2; }
+
+i=0
+while [ "$i" -lt "$ATTEMPTS" ]; do
+    i=$((i + 1))
+    if output=$("$CTL" --socket "$SOCKET" sim-status 2>/dev/null); then
+        if printf '%s\n' "$output" | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    raise SystemExit(1)
+valid = {"absent", "not_ready", "pin_required", "puk_required", "ready", "error"}
+if data.get("source") != "backend" or data.get("hardware_access") is not True:
+    raise SystemExit(1)
+if data.get("sim") not in valid:
+    raise SystemExit(1)
+print("SIM bridge active; state=" + data["sim"])
+'; then
+            exit 0
+        fi
+    fi
+    sleep 1
+done
+
+echo "SIM check failed: no authenticated Android SIM snapshot received." >&2
+echo "Check that the Android 7Ktel Radio Bridge is running and shares the Alpine network namespace." >&2
+exit 1
