@@ -19,6 +19,7 @@
 #include "7ktel/dispatch.h"
 #include "7ktel/sim.h"
 #include "7ktel/sim_service.h"
+#include "7ktel/sim_bridge_protocol.h"
 #include "7ktel/event.h"
 #include "7ktel/apn.h"
 #include "7ktel/apn_store.h"
@@ -438,19 +439,7 @@ static void refresh_sim_backend(struct ktel_sim_service *service)
     line[used - 1u] = '\0';
     memset(&snapshot, 0, sizeof(snapshot));
     snapshot.authentication = KTEL_SIM_AUTH_UNKNOWN;
-    if (!strcmp(line, "7KTEL-SIM/1 absent"))
-        snapshot.status = KTEL_SIM_ABSENT;
-    else if (!strcmp(line, "7KTEL-SIM/1 not_ready"))
-        snapshot.status = KTEL_SIM_NOT_READY;
-    else if (!strcmp(line, "7KTEL-SIM/1 pin_required"))
-        snapshot.status = KTEL_SIM_PIN_REQUIRED;
-    else if (!strcmp(line, "7KTEL-SIM/1 puk_required"))
-        snapshot.status = KTEL_SIM_PUK_REQUIRED;
-    else if (!strcmp(line, "7KTEL-SIM/1 ready"))
-        snapshot.status = KTEL_SIM_READY;
-    else if (!strcmp(line, "7KTEL-SIM/1 error"))
-        snapshot.status = KTEL_SIM_ERROR;
-    else {
+    if (ktel_sim_bridge_parse(line, used, &snapshot.status) != 0) {
         ktel_sim_service_backend_unavailable(service);
         return;
     }
