@@ -28,7 +28,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android 11 compile API
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
       - name: Compile Android bridge against API 30
         run: |
           set -eu
