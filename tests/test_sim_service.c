@@ -67,6 +67,12 @@ int main(void)
         assert(!ktel_sim_identity_has_iccid(
             ktel_sim_service_identity(&service)));
 
+        ktel_sim_service_backend_unavailable(&service);
+        assert(strcmp(ktel_sim_service_source(&service), "offline") == 0);
+        assert(ktel_sim_service_state(&service)->status == KTEL_SIM_UNKNOWN);
+        assert(!ktel_sim_identity_has_imsi(
+            ktel_sim_service_identity(&service)));
+
         snapshot.status = KTEL_SIM_NOT_READY;
         snapshot.iccid = "1234567890123456789";
         assert(ktel_sim_service_apply_backend_snapshot(&service,
