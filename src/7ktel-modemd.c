@@ -157,16 +157,28 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
     char dispatch_stats[768];
     char sim_status[256];
     char sim_identity[256];
+    char daemon_status_json[384];
     char event_stats[256];
     char event_next[320];
     char apn_status[512];
     char data_status[640];
     const struct ktel_sim_state *sim = ktel_sim_service_state(sim_service);
     const struct ktel_sim_identity *identity = ktel_sim_service_identity(sim_service);
-    if (strcmp(request, "7KTEL/1 status") == 0)
-        response = "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
-                   "\"version\":\"" VERSION "\",\"mode\":\"simulation\","
-                   "\"hardware_access\":false,\"transport\":\"not_initialized\"}\n";
+    if (strcmp(request, "7KTEL/1 status") == 0) {
+        int n = snprintf(daemon_status_json, sizeof(daemon_status_json),
+            "{\\"api_version\\":\\"1\\",\\"service\\":\\"7ktel-modemd\\","
+            "\\"version\\":\\"" VERSION "\\",\\"mode\\":\\"%s\\","
+            "\\"hardware_access\\":%s,\\"transport\\":\\"%s\\","
+            "\\"sim_source\\":\\"%s\\"}\\n",
+            sim_hardware_access ? "android_sim_bridge" : "offline",
+            sim_hardware_access ? "true" : "false",
+            sim_hardware_access ? "android_framework_bridge" : "unavailable",
+            ktel_sim_service_source(sim_service));
+        if (n > 0 && (size_t)n < sizeof(daemon_status_json))
+            response = daemon_status_json;
+        else
+            send_error(fd, "internal_error");
+    }
     else if (strncmp(request, "7KTEL/1 apn-save\n", 17) == 0) {
         struct ktel_apn_profile profile = {0};
         int rc = parse_apn_save(request, &profile);
@@ -581,7 +593,7 @@ static int serve(const char *path, const char *lock_path, const char *apn_profil
     sigemptyset(&sa.sa_mask);
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
-    fprintf(stderr, "7ktel-modemd %s API v%s on %s (simulation; hardware disabled)\n",
+    fprintf(stderr, "7ktel-modemd %s API v%s on %s (Android SIM bridge polling; direct modem IPC disabled)\n",
             VERSION, API_VERSION, path);
 
     while (!stopping) {
