@@ -34,6 +34,8 @@
 static struct ktel_data_state mobile_data;
 #define REQUEST_MAX 512
 #define REQUEST_TIMEOUT_MS 2000
+#define SIM_BRIDGE_SOCKET "/run/7ktel/radio-sim.sock"
+static int sim_hardware_access;
 
 static volatile sig_atomic_t stopping;
 static int instance_lock_fd = -1;
@@ -265,10 +267,11 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         int n = snprintf(sim_status, sizeof(sim_status),
             "{\"api_version\":\"1\",\"sim\":\"%s\","
             "\"source\":\"%s\",\"sequence\":%llu,"
-            "\"hardware_access\":false}\n",
+            "\"hardware_access\":%s}\n",
             ktel_sim_status_name(sim->status),
             ktel_sim_service_source(sim_service),
-            (unsigned long long)sim->sequence);
+            (unsigned long long)sim->sequence,
+            sim_hardware_access ? "true" : "false");
         if (n > 0 && (size_t)n < sizeof(sim_status))
             response = sim_status;
         else
@@ -347,6 +350,72 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         send_error(fd, "unsupported_request");
     if (response)
         (void)send_all(fd, response, strlen(response));
+}
+
+
+static void refresh_sim_backend(struct ktel_sim_service *service)
+{
+    struct sockaddr_un address;
+    struct stat st;
+    struct pollfd pfd;
+    struct ktel_sim_snapshot snapshot;
+    char line[96];
+    size_t used = 0;
+    int fd, ready;
+    sim_hardware_access = 0;
+    if (lstat(SIM_BRIDGE_SOCKET, &st) != 0 || !S_ISSOCK(st.st_mode) ||
+        st.st_uid != 0 || (st.st_mode & 0022) != 0) {
+        ktel_sim_service_backend_unavailable(service);
+        return;
+    }
+    fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) { ktel_sim_service_backend_unavailable(service); return; }
+    memset(&address, 0, sizeof(address));
+    address.sun_family = AF_UNIX;
+    memcpy(address.sun_path, SIM_BRIDGE_SOCKET, sizeof(SIM_BRIDGE_SOCKET));
+    if (connect(fd, (struct sockaddr *)&address, sizeof(address)) != 0) {
+        close(fd); ktel_sim_service_backend_unavailable(service); return;
+    }
+#ifdef SO_PEERCRED
+    {
+        struct ucred peer;
+        socklen_t peer_len = sizeof(peer);
+        if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &peer_len) != 0 ||
+            peer.uid != 0) {
+            close(fd); ktel_sim_service_backend_unavailable(service); return;
+        }
+    }
+#endif
+    pfd.fd = fd; pfd.events = POLLIN;
+    ready = poll(&pfd, 1, 500);
+    while (ready > 0 && used + 1u < sizeof(line)) {
+        ssize_t n = recv(fd, line + used, sizeof(line) - used - 1u, 0);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        used += (size_t)n;
+        if (memchr(line, '\n', used)) break;
+        ready = poll(&pfd, 1, 100);
+    }
+    close(fd);
+    line[used] = '\0';
+    if (ready <= 0 || !used || line[used - 1u] != '\n' ||
+        memchr(line, '\n', used - 1u) != NULL) {
+        ktel_sim_service_backend_unavailable(service); return;
+    }
+    line[used - 1u] = '\0';
+    memset(&snapshot, 0, sizeof(snapshot));
+    snapshot.authentication = KTEL_SIM_AUTH_UNKNOWN;
+    if (!strcmp(line, "7KTEL-SIM/1 absent")) snapshot.status = KTEL_SIM_ABSENT;
+    else if (!strcmp(line, "7KTEL-SIM/1 not_ready")) snapshot.status = KTEL_SIM_NOT_READY;
+    else if (!strcmp(line, "7KTEL-SIM/1 pin_required")) snapshot.status = KTEL_SIM_PIN_REQUIRED;
+    else if (!strcmp(line, "7KTEL-SIM/1 puk_required")) snapshot.status = KTEL_SIM_PUK_REQUIRED;
+    else if (!strcmp(line, "7KTEL-SIM/1 ready")) snapshot.status = KTEL_SIM_READY;
+    else if (!strcmp(line, "7KTEL-SIM/1 error")) snapshot.status = KTEL_SIM_ERROR;
+    else { ktel_sim_service_backend_unavailable(service); return; }
+    if (ktel_sim_service_apply_backend_snapshot(service, &snapshot) != 0) {
+        ktel_sim_service_backend_unavailable(service); return;
+    }
+    sim_hardware_access = 1;
 }
 
 static int remaining_ms(const struct timespec *deadline)
@@ -485,6 +554,15 @@ static int serve(const char *path, const char *lock_path, const char *apn_profil
             VERSION, API_VERSION, path);
 
     while (!stopping) {
+        struct pollfd listener = { .fd = server, .events = POLLIN };
+        int poll_result = poll(&listener, 1, 1000);
+        refresh_sim_backend(&sim_service);
+        if (poll_result == 0) continue;
+        if (poll_result < 0) {
+            if (errno == EINTR) continue;
+            perror("poll"); break;
+        }
+        if (!(listener.revents & POLLIN)) continue;
         int client = accept4(server, NULL, NULL, SOCK_CLOEXEC);
         if (client < 0) {
             if (errno == EINTR) continue;
