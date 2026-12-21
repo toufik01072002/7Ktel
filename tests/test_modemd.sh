@@ -116,8 +116,10 @@ assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 status\n")
 assert '"api_version":"1"' in data, data
 assert '"service":"7ktel-modemd"' in data, data
-assert '"mode":"simulation"' in data, data
+assert '"mode":"offline"' in data, data
 assert '"hardware_access":false' in data, data
+assert '"transport":"unavailable"' in data, data
+assert '"sim_source":"offline"' in data, data
 data = request(b"7KTEL/1 route-stats\n")
 assert '"router":"ready"' in data, data
 assert '"fmt":{"messages":0,"bytes":0}' in data, data
