@@ -248,7 +248,7 @@ int main(int argc,char **argv) {
                 if(strcmp(sim_hardware,"true")==0)
                     snprintf(sim_test_message,sizeof(sim_test_message),"Lecture recue : %s",ktel_sim_ui_label(sim_state));
                 else
-                    snprintf(sim_test_message,sizeof(sim_test_message),"Pont Android indisponible - aucune lecture physique");
+                    snprintf(sim_test_message,sizeof(sim_test_message),"Aucune lecture SIM materielle disponible sous Alpine");
             } else if(current==DATA && y>=1200 && y<1280) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
             } else if(current==APN_EDIT && y>=190 && y<710) {
@@ -302,7 +302,7 @@ int main(int argc,char **argv) {
         if(current==HOME) {
             label(ren,font,"Vue generale",22,130,w-44,white);
             card(ren,font,22,176,(w-58)/2,148,"MODEM","Non integre","Materiel non connecte");
-            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",ktel_sim_ui_label(sim_state),strcmp(sim_hardware,"true")==0?"Pont Android actif":"En attente du pont Android");
+            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",ktel_sim_ui_label(sim_state),strcmp(sim_hardware,"true")==0?"Lecture SIM authentifiee":"Aucune lecture SIM materielle");
             card(ren,font,22,340,(w-58)/2,148,"RESEAU","Non confirme","Enregistrement non disponible");
             card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"DONNEES 4G","Inactive","Aucune session confirmee");
             rect(ren,22,510,w-44,100,35,48,67);
@@ -361,22 +361,19 @@ int main(int argc,char **argv) {
         } else if(current==SIM) {
             label(ren,font,"Carte SIM",22,130,w-44,white);
             card(ren,font,22,184,w-44,160,"ETAT SIM",ktel_sim_ui_label(sim_state),
-                 strcmp(sim_hardware,"true")==0 ? "Pont Android authentifie" :
-                 "En attente du pont Android");
+                 strcmp(sim_hardware,"true")==0 ? "Lecture SIM authentifiee" :
+                 "Aucune lecture SIM materielle");
             card(ren,font,22,360,w-44,160,"SOURCE",sim_source,
                  "Origine du dernier etat SIM");
-            label(ren,font,"Pont Android:",22,548,190,muted);
-            label(ren,font,strcmp(sim_hardware,"true")==0 ? "Connecte" : "Non connecte",
-                  220,548,w-242,white);
             label(ren,font,"Binder / HwBinder / VndBinder : ",22,548,330,muted);
             label(ren,font,runtime_binder,355,548,w-377,white);
             label(ren,font,"Noeuds IPC modem presents : ",22,590,300,muted);
             label(ren,font,runtime_ipc,325,590,w-347,white);
             label(ren,font,"Inventaire de presence uniquement, aucun noeud ouvert.",22,640,w-44,muted);
             rect(ren,22,720,w-44,90,35,82,115);
-            label(ren,font,"ACTUALISER / TESTER LA SIM",42,748,w-84,white);
+            label(ren,font,"ACTUALISER LE DIAGNOSTIC RADIO",42,748,w-84,white);
             label(ren,font,sim_test_message,22,840,w-44,muted);
-            label(ren,font,"Le test interroge le pont Android, sans simuler de carte.",22,910,w-44,muted);
+            label(ren,font,"Diagnostic local uniquement : aucune commande modem n’est envoyee.",22,910,w-44,muted);
         } else {
             label(ren,font,"Reglages",22,130,w-44,white);
             card(ren,font,22,184,w-44,140,"VERSION","0.1.0","Interface SDL2 tactile");
