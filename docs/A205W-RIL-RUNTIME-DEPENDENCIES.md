@@ -780,3 +780,73 @@ No namespace search/permitted paths are authored by guesswork. The
 Android 11 LinkerConfig source algorithm and exact property/APEX inputs
 must be reconciled before the generated vendor namespace can be treated
 as reproduced.
+
+
+## Exact Android 11 telephony framework inventory (run 50911802414)
+
+The successful GitHub Actions run 50911802414 (artifact 17483759988,
+commit 85e5479967dfe6e9490cc93c07c8821736c4bea3) inspected the exact
+A205WVLSCCWD1 system image. It confirms the following files:
+
+- Present: /system/framework/framework.jar
+- Present: /system/framework/services.jar
+- Present: /system/framework/telephony-common.jar
+- Present: /system/framework/telecom.jar
+- Present: /system/priv-app/TeleService/TeleService.apk
+- Not found at the tested path: telephony-ext.jar
+
+The package-directory inventory also identifies Samsung-specific
+/system/priv-app/SecTelephonyProvider, /system/priv-app/TelephonyUI,
+/system/priv-app/Telecom, /system/priv-app/imsservice, and the system
+CarrierDefaultApp and SimAppDialog applications. The initial exact-name
+check for /system/priv-app/TelephonyProvider/TelephonyProvider.apk did not
+find that AOSP-named package; the Samsung SecTelephonyProvider directory
+is present and must be inspected as the likely vendor-specific provider.
+The initial APK package search used a debugfs subcommand that is not
+supported (the artifact records "Command not found find"). Therefore the
+TeleService directory presence check is reliable, but a recursive APK
+filename/package-ID inventory is still required. Do not treat the failed
+find command as proof that other APKs are absent.
+
+The same run completed successfully for all extraction and analysis steps.
+It confirms Android framework JARs and the privileged TeleService APK are
+available in the exact firmware image. This materially narrows the next
+runtime assembly scope: preserve the matching Android 11 framework, its
+telephony-common and Telecom APIs, Samsung TeleService/provider/IMS
+components, and the vendor RIL/HIDL stack as one version-matched set.
+Do not substitute framework files from a different Android release or
+another A20 firmware revision.
+
+The static vendor RIL dependency walk visited 50 ELF objects and left four
+names unresolved in the candidate namespace scan: ld-android.so,
+libcgrouprc.so, libselinux.so, and libvndksupport.so. The system-manager
+closure was not traversed (visited=0), so it is not complete. These are
+linker namespace/path-resolution and audit-coverage blockers, not proof
+that the firmware lacks those libraries. The exact linkerconfig generation
+inputs and Android runtime environment must be reproduced before executing
+any vendor process.
+
+The CSC component includes a product.img.lz4 member, but the current
+product VNDK summary contains no extracted ro.product.vndk.version value.
+The product VNDK input remains unresolved. No generated linker namespace
+is claimed from the current metadata alone.
+
+### Next implementation gate
+
+1. Correct the APK inventory method (use debugfs ls/dump, not its unsupported
+   find command) and record exact contents of TeleService, SecTelephonyProvider,
+   Telecom, TelephonyUI, and imsservice directories. Extract APK manifests
+   only transiently on the GitHub runner; retain text metadata, not blobs.
+2. Resolve the four vendor ELF names against exact system/vendor/APEX files,
+   including symlink targets, and separately run the system-manager recursive
+   closure from the actual manager ELF files.
+3. Recover the exact product VNDK property or document why it is absent, then
+   derive the Android 11 linkerconfig output from the exact system/vendor/product
+   inputs. Do not hand-author guessed namespace paths.
+4. Only after those static gates, build a minimal Android 11 userspace
+   compatibility runtime with the matching framework and vendor services.
+
+No APK has been installed, no Android framework service or RIL process has
+been launched, and no modem IPC, SIM, call, SMS, USSD, or LTE data operation
+has been performed. The successful workflow is firmware extraction and
+static metadata validation only.
