@@ -44,3 +44,29 @@ The adapter must not infer card absence from a failed socket, missing Binder ser
 6. Confirm daemon restart and radio-service loss return the UI to an unknown/unavailable state rather than retaining stale READY.
 
 A successful compile or unit test does not count as physical SIM detection.
+
+
+## Live daemon bridge (implemented)
+
+The Alpine daemon now polls a local, read-only radio bridge at
+`/run/7ktel/radio-sim.sock` once per second. The bridge is a separate
+firmware-side component; it must query the active Samsung Radio service and
+must never open the modem IPC devices itself.
+
+### Wire contract
+
+- Unix stream socket: `/run/7ktel/radio-sim.sock`.
+- Socket owner: root; group may be `7ktel`; group/world write bits are forbidden.
+- The connected peer must run as UID 0.
+- One connection returns exactly one ASCII line, terminated by LF:
+  `7KTEL-SIM/1 absent`, `not_ready`, `pin_required`,
+  `puk_required`, `ready`, or `error` (the prefix is required).
+- No identifiers, PIN/PUK values, commands, or extra fields are accepted.
+- The daemon maps only a valid response into the SIM service. A missing,
+  untrusted, malformed, timed-out, or disconnected bridge resets the state to
+  `unknown`, source `offline`, and hardware access false.
+
+This is the Alpine-side consumer and trust boundary, not proof of physical
+detection. The Android-side HIDL 1.4 provider still has to be built against the
+exact A205W runtime, launched under Samsung-RIL ownership, and tested with
+physical SIM insertion/removal and PIN lock states.
