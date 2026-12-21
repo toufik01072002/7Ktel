@@ -31,7 +31,7 @@ jobs:
       - name: Install image extraction tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y lz4 e2fsprogs android-sdk-libsparse-utils
+          sudo apt-get install -y lz4 e2fsprogs android-sdk-libsparse-utils aapt apksigner
 
       - name: Install pinned Samsung FUS downloader
         shell: bash
@@ -311,6 +311,40 @@ jobs:
               echo "NOT_FOUND $path" >> ril-audit/android-telephony-apk-presence.txt
             fi
           done
+          # Inspect exact Samsung APK manifests and signing certificates.
+          # APK bytes remain on this ephemeral runner; only text metadata is retained.
+          mkdir -p /tmp/a20-apk-audit
+          : > ril-audit/android-telephony-apk-metadata.txt
+          while IFS='|' read -r name path; do
+            apk="/tmp/a20-apk-audit/${name}.apk"
+            if ! debugfs -R "dump $path $apk" "$SYSTEM_IMAGE" >/dev/null 2>&1 || [ ! -s "$apk" ]; then
+              echo "NOT_EXTRACTED $name $path" >> ril-audit/android-telephony-apk-metadata.txt
+              continue
+            fi
+            {
+              echo "### $name ($path)"
+              echo "[BADGING]"
+              aapt dump badging "$apk" 2>&1 | grep -E "^package:|^sdkVersion:|^targetSdkVersion:|^uses-permission:" || true
+              echo "[MANIFEST IDENTITY]"
+              aapt dump xmltree "$apk" AndroidManifest.xml 2>&1 | grep -E "A: (package|android:sharedUserId|android:versionCode|android:versionName|android:minSdkVersion|android:targetSdkVersion)" | head -40 || true
+              echo "[DECLARED PERMISSIONS]"
+              aapt dump permissions "$apk" 2>&1 || true
+              echo "[SIGNING CERTIFICATE]"
+              apksigner verify --print-certs "$apk" 2>&1 | grep -E "Signer #|certificate SHA-256 digest|certificate DN|Verified" || true
+              echo
+            } >> ril-audit/android-telephony-apk-metadata.txt
+            rm -f "$apk"
+          done <<'APK_LIST'
+          TeleService|/system/priv-app/TeleService/TeleService.apk
+          SecTelephonyProvider|/system/priv-app/SecTelephonyProvider/SecTelephonyProvider.apk
+          TelephonyUI|/system/priv-app/TelephonyUI/TelephonyUI.apk
+          Telecom|/system/priv-app/Telecom/Telecom.apk
+          imsservice|/system/priv-app/imsservice/imsservice.apk
+          CarrierDefaultApp|/system/app/CarrierDefaultApp/CarrierDefaultApp.apk
+          SimAppDialog|/system/app/SimAppDialog/SimAppDialog.apk
+          CarrierConfig|/system_ext/priv-app/CarrierConfig/CarrierConfig.apk
+          APK_LIST
+          rm -rf /tmp/a20-apk-audit
           echo "Framework inventory records paths and file presence only; no APK/JAR binaries are uploaded." | tee ril-audit/android-framework-inventory-policy.txt
           for apex_dir in /apex /system/apex; do
             echo "### $apex_dir" >> ril-audit/system-apex-list.txt
