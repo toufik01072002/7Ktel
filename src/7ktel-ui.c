@@ -240,7 +240,7 @@ int main(int argc,char **argv) {
                              "Echec de commande - etat non confirme");
                     refresh=0;
                 }
-            } else if(current==SIM && y>=720 && y<810) {
+            } else if(current==SIM && y>=790 && y<880) {
                 refresh=0;
                 sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                            sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
