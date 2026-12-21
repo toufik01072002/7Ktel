@@ -191,7 +191,7 @@ int main(int argc,char **argv) {
     char data_control[24]="unavailable",data_control_message[96]="";
     int data_backend_available=0;
     SDL_Color white={245,248,255,255},muted={160,176,198,255};
-    if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.2.0"); return 0; }
+    if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.4.0"); return 0; }
     if(argc!=1) { fprintf(stderr,"Usage: %s [--version]\n",argv[0]); return 2; }
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0) { fprintf(stderr,"%s\n",SDL_GetError()); return 1; }
     if(TTF_Init()!=0) { fprintf(stderr,"%s\n",TTF_GetError()); SDL_Quit(); return 1; }
@@ -379,7 +379,7 @@ int main(int argc,char **argv) {
             label(ren,font,"La detection physique sera affichee ici des que le pilote radio Alpine sera raccorde.",22,982,w-44,muted);
         } else {
             label(ren,font,"Reglages",22,130,w-44,white);
-            card(ren,font,22,184,w-44,140,"VERSION","0.2.0","Interface SDL2 tactile");
+            card(ren,font,22,184,w-44,140,"VERSION","0.4.0","Interface SDL2 tactile");
             card(ren,font,22,340,w-44,140,"ENTREES","Tactile + clavier","Fleches gauche/droite, Echap");
         }
         rect(ren,0,h-92,w,92,18,28,43);
