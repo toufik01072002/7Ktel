@@ -59,6 +59,37 @@ jobs:
           PY
           grep -q 'default-permissions-7ktel.xml' android/7ktel-radio-bridge/product.mk
           grep -q 'TARGET_COPY_OUT_SYSTEM_EXT' android/7ktel-radio-bridge/product.mk
+      - name: Validate Android package and boot lifecycle contract
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          ns = {'a': 'http://schemas.android.com/apk/res/android'}
+          manifest = ET.parse("android/7ktel-radio-bridge/AndroidManifest.xml").getroot()
+          assert manifest.get("package") == "org.sevenktel.radiobridge"
+          assert manifest.get("{%s}sharedUserId" % ns['a']) == "android.uid.system"
+          sdk = manifest.find("uses-sdk")
+          assert sdk is not None and sdk.get("{%s}minSdkVersion" % ns['a']) == "30"
+          permissions = {p.get("{%s}name" % ns['a']) for p in manifest.findall("uses-permission")}
+          assert {"android.permission.READ_PHONE_STATE",
+                  "android.permission.RECEIVE_BOOT_COMPLETED",
+                  "android.permission.FOREGROUND_SERVICE"} <= permissions
+          app = manifest.find("application")
+          assert app is not None
+          service = app.find("service[@android:name='.RadioBridgeService']", ns)
+          assert service is not None
+          assert service.get("{%s}exported" % ns['a']) == "false"
+          receiver = app.find("receiver[@android:name='.BootReceiver']", ns)
+          assert receiver is not None
+          assert receiver.get("{%s}exported" % ns['a']) == "true"
+          actions = {a.get("{%s}name" % ns['a']) for a in receiver.findall(".//action", ns)}
+          assert {"android.intent.action.BOOT_COMPLETED",
+                  "android.intent.action.LOCKED_BOOT_COMPLETED"} <= actions
+          bp = open("android/7ktel-radio-bridge/Android.bp", encoding="utf-8").read()
+          for required in ('name: "7KtelRadioBridge"', 'platform_apis: true',
+                           'certificate: "platform"', 'system_ext_specific: true'):
+              assert required in bp, required
+          PY
       - name: Verify read-only bridge boundary
         run: |
           set -eu
