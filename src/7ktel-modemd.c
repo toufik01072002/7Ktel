@@ -26,6 +26,7 @@
 #include "7ktel/data_state.h"
 #include "7ktel/net_collector.h"
 #include "7ktel/data_controller.h"
+#include "7ktel/radio_runtime_probe.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -277,14 +278,19 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             send_error(fd, "internal_error");
     }
     else if (strcmp(request, "7KTEL/1 sim-status") == 0) {
+        struct ktel_radio_runtime_probe runtime = {0};
+        int probe_rc = ktel_radio_runtime_probe_at("/", &runtime);
         int n = snprintf(sim_status, sizeof(sim_status),
             "{\"api_version\":\"1\",\"sim\":\"%s\","
             "\"source\":\"%s\",\"sequence\":%llu,"
-            "\"hardware_access\":%s}\n",
+            "\"hardware_access\":%s,\"runtime_probe\":%s,"
+            "\"binder_nodes\":%u,\"modem_ipc_nodes\":%u}\n",
             ktel_sim_status_name(sim->status),
             ktel_sim_service_source(sim_service),
             (unsigned long long)sim->sequence,
-            sim_hardware_access ? "true" : "false");
+            sim_hardware_access ? "true" : "false",
+            probe_rc == 0 ? "true" : "false",
+            runtime.binder_nodes, runtime.modem_ipc_nodes);
         if (n > 0 && (size_t)n < sizeof(sim_status))
             response = sim_status;
         else
