@@ -1,10 +1,52 @@
 #!/bin/sh
 # Read-only inventory for the A205W Android Binder/HIDL radio environment.
-# Does not open modem IPC nodes, start/stop services, or alter networking.
+# Does not open modem IPC nodes, mount filesystems, create device nodes,
+# start/stop services, or alter networking.
 set -u
 
 echo "===== 7Ktel Binder/HIDL read-only inventory ====="
-echo "Kernel binder nodes:"
+echo "Kernel binder driver:"
+grep -i binder /proc/devices 2>/dev/null || true
+for parameter in /sys/module/binder/parameters/devices /sys/module/binder/parameters/debug_mask; do
+    if [ -r "$parameter" ]; then
+        printf '  %s=' "$parameter"
+        cat "$parameter"
+    fi
+done
+
+echo
+echo "Configured Binder device class:"
+for path in /sys/class/binder /sys/devices/virtual/binder; do
+    if [ -d "$path" ]; then
+        echo "  found: $path"
+        ls -la "$path" 2>/dev/null || true
+        find "$path" -maxdepth 2 -type f \( -name dev -o -name uevent \) -print 2>/dev/null
+    else
+        echo "  missing: $path"
+    fi
+done
+
+echo
+echo "Binder character-device registrations:"
+if [ -d /sys/dev/char ]; then
+    find /sys/dev/char -maxdepth 1 -type l -name '237:*' -print 2>/dev/null
+fi
+
+echo
+echo "Binder filesystem support and mounts:"
+grep -i binder /proc/filesystems 2>/dev/null || true
+grep -i binder /proc/self/mountinfo /proc/1/mountinfo 2>/dev/null || true
+for path in /dev/binderfs /sys/fs/binderfs; do
+    if [ -d "$path" ]; then
+        echo "  directory exists: $path"
+        ls -la "$path" 2>/dev/null || true
+    else
+        echo "  directory missing: $path"
+    fi
+done
+
+echo
+echo "Binder device nodes:"
 for node in /dev/binder /dev/hwbinder /dev/vndbinder; do
     if [ -e "$node" ]; then
         ls -l "$node"
@@ -16,19 +58,8 @@ for node in /dev/binder /dev/hwbinder /dev/vndbinder; do
 done
 
 echo
-echo "Binder filesystem:"
-for path in /dev/binderfs /sys/fs/binderfs; do
-    if [ -d "$path" ]; then
-        echo "  found: $path"
-        ls -la "$path" 2>/dev/null || true
-    else
-        echo "  missing: $path"
-    fi
-done
-
-echo
 echo "Radio service process ownership (observation only):"
-ps -ef 2>/dev/null | grep -E '[c]bd|[r]ild|[h]wservicemanager' || true
+ps -ef 2>/dev/null | grep -E '[c]bd|[r]ild|[h]wservicemanager|[s]ervicemanager' || true
 
 echo
 echo "HIDL service inventory:"
@@ -49,4 +80,5 @@ else
 fi
 
 echo
-echo "Result: inventory only. No radio service was started and no modem state was changed."
+echo "Result: read-only inventory. No Binder mount, device node, radio service,"
+echo "modem IPC, process, or network configuration was changed."
