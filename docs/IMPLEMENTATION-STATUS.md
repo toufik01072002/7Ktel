@@ -50,44 +50,61 @@ Implemented:
   operations are rejected rather than reported successful.
 - Native and Alpine AArch64 GitHub Actions validation.
 
-## Implemented SIM observer bridge (software path)
+## oFono integration — read-only SIM and network observer
 
-- The daemon polls the privileged Android 11 companion over the abstract
-  `@7ktel-radio-sim` socket.
-- The peer UID is checked before a state line is accepted.
-- `status` reports `android_sim_bridge` and `hardware_access=true` only
-  while a valid Android framework SIM snapshot is being received; otherwise
-  it reports `offline` and `hardware_access=false`.
-- The daemon log distinguishes Android SIM observation from direct modem IPC.
-  The bridge does not expose subscriber identifiers.
+Implemented in 7Ktel:
+- `src/ofono_backend.c` connects to the system D-Bus and reads the oFono
+  `Manager.GetModems`, `SimManager.GetProperties`, and
+  `NetworkRegistration.GetProperties` interfaces.
+- SIM mapping uses oFono's `Present`, `PinRequired`,
+  `CardIdentifier` (ICCID), and `SubscriberIdentity` (IMSI) properties.
+- Network mapping reads registration state, radio technology, MCC/MNC,
+  operator name, and signal strength percentage.
+- `7ktel-modemd` uses oFono as the preferred read-only source and retains
+  the A205W sysfs physical SIM detector as fallback when oFono is unavailable.
+- The SIM and radio pages consume the daemon API; identifiers remain hidden
+  from the public API.
+- Mapping tests and Alpine AArch64/native CI validation are included.
 
-This is a read-only SIM-state bridge, not a complete radio backend.
+Still in progress:
+- The full Sailfish oFono + direct Binder plugin runtime is being packaged
+  for Alpine aarch64. The build pins libglibutil, libgbinder,
+  libgbinder-radio, Sailfish oFono and `ofono-binder-plugin`.
+- The plugin uses the Alpine sysfs power-state adapter in
+  `packaging/ofono-binder/binder_system_alpine.c`.
+- The candidate A205W config expects one HIDL slot and disables oFono data
+  control initially to protect the existing rmnet connection.
+- No Binder radio service has yet been reached on the physical A205W.
 
-## Not implemented
+## Not implemented or not hardware-validated
 
-- Verified A205W vendor RIL command dialect and transaction/event mapping.
-- Live SIPC5/SBD device transport and modem request engine.
-- SIM/PIN/PUK operations and live network registration queries.
-- SMS, USSD, voice call control, or call audio.
-- Real packet-session activation/deactivation.
+- Actual Android HIDL service availability from the Alpine runtime.
+- Physical SIM state/ICCID/IMSI validation through the Binder plugin.
+- PIN/PUK entry operations from the 7Ktel interface.
+- SMS send/receive, USSD, voice call control, call audio and VoLTE.
+- Real packet-session activation/deactivation through the Samsung RIL.
 - Verified Alpine route and DNS configuration for an active modem session.
 
-## Ownership decision and safety boundary
+## Modem ownership decision and safety boundary
 
-Alpine runs natively on the SM-A205W while Android is shut down. The
-architecture designates `7ktel-modemd` as the sole userspace owner of
-`/dev/umts_ipc0` and `/dev/umts_ipc1`. All feature modules must use its
-typed local API and must never open modem endpoints themselves.
+The selected integration uses the Samsung vendor RIL as the sole modem IPC
+owner. It runs only inside a firmware-matched Android radio compatibility
+runtime; oFono communicates with its Android Radio HIDL service over Binder.
+7Ktel is a D-Bus client of oFono and must never open
+`/dev/umts_ipc0` or `/dev/umts_ipc1` in this mode.
 
-The read-only ownership audit is point-in-time evidence, not a reservation.
-A lock file coordinates cooperating 7Ktel daemons only; it cannot prevent
-an unrelated privileged process from opening a character device. Device
-permissions and the installed kernel driver's actual open semantics must
-be validated before live IPC is enabled. See
+The alternative native SIPC5 mode is mutually exclusive and is not enabled.
+Do not start a native 7Ktel transport while Samsung RIL owns the modem. Do not
+start a second `cbd` or `rild`, register a competing IRadio response
+callback, change rmnet routes/DNS, or modify boot/recovery/vbmeta partitions.
+
+The Android radio compatibility runtime itself has not yet been assembled or
+started on the phone. CI builds and unit tests do not prove hardware radio
+operation. See docs/TELEPHONY-STACK-PORT-A205W.md and
 docs/MODEM-EXCLUSIVE-OWNERSHIP.md.
 
 ## Source-validation caveat
 
 The public Eureka source reviewed is recorded by commit in
 docs/RESEARCH-SIPC5.md. The exact source revision used to build the installed
-R24U kernel must still be matched before live IPC is enabled.
+R24U kernel must still be matched before any native SIPC5 mode is considered.
