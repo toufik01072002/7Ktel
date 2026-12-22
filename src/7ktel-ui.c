@@ -251,7 +251,7 @@ int main(int argc,char **argv) {
                 if(strcmp(sim_hardware,"true")==0)
                     snprintf(sim_test_message,sizeof(sim_test_message),"Lecture recue : %s",ktel_sim_ui_label(sim_state));
                 else
-                    snprintf(sim_test_message,sizeof(sim_test_message),"Signal ds_detect : %s (polarite a confirmer)",sim_detect)
+                    snprintf(sim_test_message,sizeof(sim_test_message),"Signal ds_detect : %s (polarite a confirmer)",sim_detect);
             } else if(current==DATA && y>=1200 && y<1280) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
             } else if(current==APN_EDIT && y>=190 && y<710) {
@@ -305,7 +305,7 @@ int main(int argc,char **argv) {
         if(current==HOME) {
             label(ren,font,"Vue generale",22,130,w-44,white);
             card(ren,font,22,176,(w-58)/2,148,"MODEM","Non integre","Materiel non connecte");
-            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",ktel_sim_ui_label(sim_state),strcmp(sim_hardware,"true")==0?"Lecture SIM authentifiee":"Aucune lecture SIM materielle");
+            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",ktel_sim_ui_label(sim_state),strcmp(sim_hardware,"true")==0?"Lecture SIM authentifiee":"Signal SIM brut : sysfs");
             card(ren,font,22,340,(w-58)/2,148,"RESEAU","Non confirme","Enregistrement non disponible");
             card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"DONNEES 4G","Inactive","Aucune session confirmee");
             rect(ren,22,510,w-44,100,35,48,67);
@@ -367,8 +367,7 @@ int main(int argc,char **argv) {
             rect(ren,44,208,66,48,52,86,117);
             label(ren,font,"SIM 1",130,210,w-174,muted);
             label(ren,font,ktel_sim_ui_label(sim_state),44,278,w-88,white);
-            label(ren,font,strcmp(sim_hardware,"true")==0 ?
-                  sim_detect[0] == '1' ? "Signal materiel brut : 1" :
+            label(ren,font,sim_detect[0] == '1' ? "Signal materiel brut : 1" :
                   (sim_detect[0] == '0' ? "Signal materiel brut : 0" : "Signal ds_detect indisponible"),44,338,w-88,muted);
             label(ren,font,"INFORMATIONS DE LA CARTE",22,430,w-44,white);
             card(ren,font,22,478,w-44,126,"ETAT",ktel_sim_ui_label(sim_state),
