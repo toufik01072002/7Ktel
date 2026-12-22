@@ -171,7 +171,7 @@ $(SMS_PDU_TEST): tests/test_sms_pdu.c src/sms_pdu.c include/7ktel/sms_pdu.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_sms_pdu.c src/sms_pdu.c -o $@
 
-$(OFONO_BACKEND_TEST): tests/test_ofono_backend.c src/ofono_backend.c src/sim_service.c src/sim.c src/event.c include/7ktel/ofono_backend.h include/7ktel/sim_service.h
+$(OFONO_BACKEND_TEST): tests/test_ofono_backend.c src/ofono_backend.c src/sim_service.c src/sim.c src/event.c include/7ktel/ofono_backend.h include/7ktel/radio_sipc.h include/7ktel/sim_service.h
 	mkdir -p build
 	$(CC) $(CFLAGS) $(DBUS_CFLAGS) tests/test_ofono_backend.c src/ofono_backend.c src/sim_service.c src/sim.c src/event.c -o $@ $(DBUS_LIBS)
 
