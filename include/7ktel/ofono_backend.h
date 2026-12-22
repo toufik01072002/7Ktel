@@ -4,6 +4,7 @@
 #include "7ktel/sim.h"
 
 struct ktel_sim_service;
+struct ktel_radio_snapshot;
 
 struct ktel_ofono_backend {
     void *connection;
@@ -14,8 +15,12 @@ struct ktel_ofono_backend {
 enum ktel_sim_status ktel_ofono_map_sim_status(
     int present, const char *pin_required, const char *imsi);
 
+enum ktel_network_registration ktel_ofono_map_registration(const char *status);
+enum ktel_radio_technology ktel_ofono_map_technology(const char *technology);
+
 int ktel_ofono_backend_refresh(struct ktel_ofono_backend *backend,
-                               struct ktel_sim_service *sim_service);
+                               struct ktel_sim_service *sim_service,
+                               struct ktel_radio_snapshot *radio);
 void ktel_ofono_backend_cleanup(struct ktel_ofono_backend *backend);
 
 #endif
