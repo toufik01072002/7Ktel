@@ -8,20 +8,22 @@ static int utf8_next(const unsigned char **p, uint32_t *cp)
 {
     const unsigned char *s = *p;
     if (*s < 0x80) { *cp = *s++; *p = s; return 0; }
-    if ((*s & 0xe0) == 0xc0 && (s[1] & 0xc0) == 0x80) {
+    if ((*s & 0xe0) == 0xc0 && s[1] != 0 &&
+        (s[1] & 0xc0) == 0x80) {
         *cp = ((uint32_t)(s[0] & 0x1f) << 6) | (s[1] & 0x3f);
         if (*cp < 0x80) return -1;
         *p = s + 2; return 0;
     }
-    if ((*s & 0xf0) == 0xe0 && (s[1] & 0xc0) == 0x80 &&
-        (s[2] & 0xc0) == 0x80) {
+    if ((*s & 0xf0) == 0xe0 && s[1] != 0 && s[2] != 0 &&
+        (s[1] & 0xc0) == 0x80 && (s[2] & 0xc0) == 0x80) {
         *cp = ((uint32_t)(s[0] & 0x0f) << 12) |
               ((uint32_t)(s[1] & 0x3f) << 6) | (s[2] & 0x3f);
         if (*cp < 0x800 || (*cp >= 0xd800 && *cp <= 0xdfff)) return -1;
         *p = s + 3; return 0;
     }
-    if ((*s & 0xf8) == 0xf0 && (s[1] & 0xc0) == 0x80 &&
-        (s[2] & 0xc0) == 0x80 && (s[3] & 0xc0) == 0x80) {
+    if ((*s & 0xf8) == 0xf0 && s[1] != 0 && s[2] != 0 && s[3] != 0 &&
+        (s[1] & 0xc0) == 0x80 && (s[2] & 0xc0) == 0x80 &&
+        (s[3] & 0xc0) == 0x80) {
         *cp = ((uint32_t)(s[0] & 7) << 18) |
               ((uint32_t)(s[1] & 0x3f) << 12) |
               ((uint32_t)(s[2] & 0x3f) << 6) | (s[3] & 0x3f);
