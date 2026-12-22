@@ -61,7 +61,7 @@ and verifies the resulting ELF architecture. A small patch adds the missing
 musl `libgen.h` declaration to the Sailfish oFono build. If successful,
 it publishes `7ktel-ofono-native-binder-alpine-aarch64`.
 
-Expected files include the plugin `/usr/lib/ofono/plugins/binderplugin.so`,
+Expected files include the plugin `/usr/local/lib/ofono/plugins/binderplugin.so`,
 the matching runtime libraries, `/etc/ofono/binder.conf`, and the guarded
 OpenRC service `/etc/init.d/ofono`. The service is not enabled automatically. At start it creates the dedicated
 `radio:radio` system account and refuses to start unless `/dev/hwbinder`
