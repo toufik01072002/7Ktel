@@ -23,7 +23,7 @@ jobs:
           apk add --no-cache \
             build-base binutils git pkgconf curl \
             glib-dev dbus-dev ofono-dev \
-            libgbinder-dev libglibutil-dev mce-dev
+            libgbinder-dev libglibutil-dev
 
       - name: Build libgbinder-radio
         run: |
@@ -37,13 +37,14 @@ jobs:
       - name: Build Sailfish direct Binder telephony plugin
         run: |
           set -eu
-          pkg-config --exists ofono libgbinder-radio libgbinder libglibutil libmce-glib
+          pkg-config --exists ofono libgbinder-radio libgbinder libglibutil
           git clone https://github.com/mer-hybris/ofono-binder-plugin.git /tmp/ofono-binder-plugin
           git -C /tmp/ofono-binder-plugin checkout 89e78ff2faec474510c995301dd4e6b0717d6613
+          cp "$GITHUB_WORKSPACE/packaging/ofono-binder/binder_system_alpine.c" /tmp/ofono-binder-plugin/src/binder_system_alpine.c
           cd /tmp/ofono-binder-plugin
-          make release
-          make test
-          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
+          make SYSTEM=alpine release
+          make SYSTEM=alpine test
+          make SYSTEM=alpine install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
           plugindir="$(pkg-config --variable=plugindir ofono)"
           test -s "$GITHUB_WORKSPACE/direct-stage$plugindir/binderplugin.so"
           readelf -h "$GITHUB_WORKSPACE/direct-stage$plugindir/binderplugin.so" | grep -q 'AArch64'
