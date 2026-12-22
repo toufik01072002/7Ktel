@@ -28,6 +28,7 @@
 #include "7ktel/data_controller.h"
 #include "7ktel/radio_runtime_probe.h"
 #include "7ktel/radio_sipc.h"
+#include "7ktel/ofono_backend.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -40,6 +41,7 @@ static struct ktel_radio_snapshot radio_snapshot;
 #define REQUEST_TIMEOUT_MS 2000
 #define SIM_DETECT_PATH "/sys/devices/platform/10000.mif_pdata/sim/ds_detect"
 static int sim_detect_value = -1;
+static struct ktel_ofono_backend ofono_backend;
 
 static volatile sig_atomic_t stopping;
 static int instance_lock_fd = -1;
@@ -178,14 +180,17 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
     char radio_status[512];
     const struct ktel_sim_state *sim = ktel_sim_service_state(sim_service);
     const struct ktel_sim_identity *identity = ktel_sim_service_identity(sim_service);
+    const char *sim_source = ktel_sim_service_source(sim_service);
+    int ofono_active = strcmp(sim_source, "backend") == 0;
     if (strcmp(request, "7KTEL/1 status") == 0) {
         int n = snprintf(daemon_status_json, sizeof(daemon_status_json),
             "{\"api_version\":\"1\",\"service\":\"7ktel-modemd\","
             "\"version\":\"" VERSION "\",\"mode\":\"%s\","
             "\"hardware_access\":%s,\"transport\":\"%s\","
             "\"sim_source\":\"%s\",\"physical_detect\":\"%s\",\"physical_detect_source\":\"sysfs\"}\n",
-             "offline", "false", "unavailable",
-            ktel_sim_service_source(sim_service),
+             ofono_active ? "ofono" : "offline", "false",
+            ofono_active ? "ofono-dbus" : "unavailable",
+            sim_source,
             sim_detect_value == 0 ? "0" : sim_detect_value == 1 ? "1" : "unknown");
         if (n > 0 && (size_t)n < sizeof(daemon_status_json))
             response = daemon_status_json;
@@ -328,11 +333,12 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         int n = snprintf(sim_identity, sizeof(sim_identity),
             "{\"api_version\":\"1\",\"iccid_available\":%s,"
             "\"imsi_available\":%s,\"authentication\":\"%s\","
-            "\"source\":\"offline\",\"sequence\":%llu,"
+            "\"source\":\"%s\",\"sequence\":%llu,"
             "\"identifiers_exposed\":false,\"hardware_access\":false}\n",
             ktel_sim_identity_has_iccid(identity) ? "true" : "false",
             ktel_sim_identity_has_imsi(identity) ? "true" : "false",
             ktel_sim_authentication_name(identity->authentication),
+            sim_source,
             (unsigned long long)identity->sequence);
         if (n > 0 && (size_t)n < sizeof(sim_identity))
             response = sim_identity;
@@ -403,13 +409,16 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
 static void refresh_sim_backend(struct ktel_sim_service *sim_service)
 {
     int value = -1;
-    if (ktel_sim_sysfs_read_detect(SIM_DETECT_PATH, &value) == 0) {
-        sim_detect_value = value;
+    int sysfs_rc = ktel_sim_sysfs_read_detect(SIM_DETECT_PATH, &value);
+
+    sim_detect_value = sysfs_rc == 0 ? value : -1;
+    if (ktel_ofono_backend_refresh(&ofono_backend, sim_service) == 0)
+        return;
+
+    if (sysfs_rc == 0)
         (void)ktel_sim_service_apply_physical_detect(sim_service, value);
-    } else {
-        sim_detect_value = -1;
+    else
         ktel_sim_service_backend_unavailable(sim_service);
-    }
 }
 
 static int remaining_ms(const struct timespec *deadline)
@@ -525,6 +534,7 @@ static int serve(const char *path, const char *lock_path, const char *apn_profil
     dispatcher = ktel_dispatcher_create(router);
     if (!dispatcher) { perror("dispatcher initialization"); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1; }
     memset(&radio_snapshot, 0, sizeof(radio_snapshot));
+    memset(&ofono_backend, 0, sizeof(ofono_backend));
     if (ktel_dispatcher_register(dispatcher, KTEL_ROUTE_FMT,
                                  radio_fmt_handler, &radio_snapshot) != 0) {
         fprintf(stderr, "FMT radio consumer registration failed\n");
@@ -579,6 +589,7 @@ static int serve(const char *path, const char *lock_path, const char *apn_profil
     }
     close(server);
     unlink(path);
+    ktel_ofono_backend_cleanup(&ofono_backend);
     ktel_dispatcher_destroy(dispatcher);
     ktel_event_bus_destroy(events);
     ktel_router_destroy(router);
