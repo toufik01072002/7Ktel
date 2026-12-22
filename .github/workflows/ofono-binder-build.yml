@@ -63,9 +63,7 @@ jobs:
         run: |
           set -eu
           mkdir -p /usr/include/ofono
-          curl -fsSL \\
-            https://raw.githubusercontent.com/sailfishos/ofono/4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7/ofono/include/ril-constants.h \\
-            -o /usr/include/ofono/ril-constants.h
+          curl -fsSL https://raw.githubusercontent.com/sailfishos/ofono/4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7/ofono/include/ril-constants.h -o /usr/include/ofono/ril-constants.h
           test -s /usr/include/ofono/ril-constants.h
 
       - name: Build Binder RIL transport plugin
