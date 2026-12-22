@@ -39,17 +39,24 @@ configuration, or control the display.
 
 - `mer-hybris/ofono-binder-plugin`:
   `89e78ff2faec474510c995301dd4e6b0717d6613`
+- `mer-hybris/libgbinder`:
+  `2e7b22216ee1004f00421ea33c16dc63218f32e3`
 - `mer-hybris/libgbinder-radio`:
   `4937906a3d5574333f285dd073a08ece028e9de1`
-- Alpine v3.24 packages: `ofono-dev`, `libgbinder-dev`,
-  `libglibutil-dev`, `glib-dev`, `dbus-dev`.
+- `sailfishos/ofono`:
+  `4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7`
+- Alpine v3.24 provides `libglibutil-dev`, `glib-dev`, `dbus-dev` and
+  `dbus-glib-dev`. The workflow builds the pinned `libgbinder` and Sailfish
+  oFono fork from source so the plugin is compiled against the correct API.
 
 ## Build
 
 Workflow: `.github/workflows/ofono-native-binder.yml`
 
-The workflow compiles the AArch64 plugin in Alpine 3.24, runs the upstream
-plugin unit tests and verifies the resulting ELF architecture. If successful,
+The workflow builds the matching libgbinder and Sailfish oFono runtime, then
+compiles the AArch64 plugin in Alpine 3.24, runs the upstream plugin unit tests
+and verifies the resulting ELF architecture. A small patch adds the missing
+musl `libgen.h` declaration to the Sailfish oFono build. If successful,
 it publishes `7ktel-ofono-native-binder-alpine-aarch64`.
 
 Expected plugin:
@@ -57,9 +64,9 @@ Expected plugin:
 the installed oFono pkg-config metadata).
 
 This is a compile/test artifact, not yet a phone-installable radio stack.
-Alpine's stock `ofono-dev` is used for compile-time headers; runtime
-compatibility with the Sailfish oFono fork and its plugin ABI must be checked
-before enabling the service.
+The Sailfish oFono runtime and plugin are built from pinned, ABI-matched
+sources in the same job. The produced runtime still needs device-level Binder
+service discovery and validation before enabling the service.
 
 ## A205W runtime gates
 
