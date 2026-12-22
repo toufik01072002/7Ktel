@@ -10,7 +10,7 @@ int main(void)
     assert(ktel_sms_build_submit_ucs2("+213555123456", "Salut", pdu,
                                       sizeof(pdu), &octets) == 0);
     assert(octets == 24);
-    assert(strstr(pdu, "059121") != NULL);
+    assert(strstr(pdu, "0C9121") != NULL);
     assert(strstr(pdu, "080A00530061006C00750074") != NULL);
     assert(ktel_sms_build_submit_ucs2("123", "é", pdu, sizeof(pdu),
                                       &octets) == 0);
