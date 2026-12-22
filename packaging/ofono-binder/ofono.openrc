@@ -15,6 +15,12 @@ depend() {
 }
 
 start_pre() {
+    if ! getent group radio >/dev/null 2>&1; then
+        addgroup -S radio
+    fi
+    if ! id radio >/dev/null 2>&1; then
+        adduser -S -D -H -G radio -s /sbin/nologin radio
+    fi
     if [ ! -c /dev/hwbinder ]; then
         eerror "Missing /dev/hwbinder; Android radio compatibility runtime is not ready"
         return 1
