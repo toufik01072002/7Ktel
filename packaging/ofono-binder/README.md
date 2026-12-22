@@ -70,6 +70,14 @@ The Sailfish oFono runtime and plugin are built from pinned, ABI-matched
 sources in the same job. The produced runtime still needs device-level Binder
 service discovery and validation before enabling the service.
 
+## Initial A205W configuration
+
+The packaged `/etc/ofono/binder.conf` expects one SIM slot and requests
+Android Radio HIDL 1.4. Packet-data control is explicitly disabled during
+initial bring-up (`disableFeatures=data`) to preserve the existing Android
+`rmnet0` connection. This is a temporary safety setting; 7Ktel must not
+enable oFono data until the user explicitly authorizes a controlled handover.
+
 ## A205W runtime gates
 
 1. Verify Binder and HwBinder support in the running Eureka kernel. The
