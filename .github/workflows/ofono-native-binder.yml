@@ -35,6 +35,7 @@ jobs:
           cd /tmp/libglibutil
           make release pkgconfig
           make install-dev
+          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
 
       - name: Build compatible libgbinder
         run: |
@@ -44,6 +45,7 @@ jobs:
           cd /tmp/libgbinder
           make release pkgconfig
           make install-dev
+          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
 
       - name: Build libgbinder-radio
         run: |
@@ -53,6 +55,7 @@ jobs:
           cd /tmp/libgbinder-radio
           make release pkgconfig
           make install-dev
+          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
 
       - name: Build the Sailfish oFono runtime and plugin ABI
         run: |
@@ -65,6 +68,7 @@ jobs:
           ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-rilmodem --disable-isimodem --disable-qmimodem --disable-atmodem --disable-phonesim --disable-udev --disable-bluetooth --disable-sailfish-bt --disable-sailfish-provision --disable-sailfish-pushforwarder --disable-sailfish-access --disable-sailfish-debuglog --disable-provision --disable-tools --disable-test
           make -j2
           make install
+          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
           pkg-config --exists ofono
           test -s /usr/include/ofono/plugin.h
 
