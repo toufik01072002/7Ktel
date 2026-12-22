@@ -32,14 +32,20 @@ ps -ef 2>/dev/null | grep -E '[c]bd|[r]ild|[h]wservicemanager' || true
 
 echo
 echo "HIDL service inventory:"
-if command -v lshal >/dev/null 2>&1; then
+if command -v 7ktel-binder-list >/dev/null 2>&1; then
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 5 7ktel-binder-list /dev/hwbinder 2>&1 || true
+    else
+        echo "timeout unavailable; not invoking Binder service enumeration."
+    fi
+elif command -v lshal >/dev/null 2>&1; then
     if command -v timeout >/dev/null 2>&1; then
         timeout 5 lshal list 2>&1 | grep -iE 'radio|modem|sim' || echo "No matching HIDL radio service listed."
     else
         echo "lshal is present but timeout is unavailable; not invoking it."
     fi
 else
-    echo "lshal unavailable; HIDL service enumeration not performed."
+    echo "No Binder service inventory utility is installed."
 fi
 
 echo
