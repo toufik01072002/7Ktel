@@ -69,6 +69,8 @@ jobs:
             test -s "/src/direct-stage$plugindir/binderplugin.so"
             readelf -h "/src/direct-stage$plugindir/binderplugin.so" | grep -q AArch64
 
+            cc -O2 -Wall -Wextra -Werror $(pkg-config --cflags libgbinder glib-2.0) /src/packaging/ofono-binder/7ktel-binder-list.c $(pkg-config --libs libgbinder glib-2.0) -o /src/direct-stage/usr/bin/7ktel-binder-list
+            readelf -h /src/direct-stage/usr/bin/7ktel-binder-list | grep -q AArch64
             sh -n /src/packaging/ofono-binder/ofono.openrc
             sh -n /src/packaging/ofono-binder/7ktel-binder-inventory
             mkdir -p /src/direct-stage/etc/ofono /src/direct-stage/etc/init.d /src/direct-stage/usr/bin /src/direct-stage/usr/share/7ktel
@@ -79,6 +81,7 @@ jobs:
             readelf -h /src/direct-stage/usr/bin/7ktel-binder-list | grep -q AArch64
             install -m 0755 /src/packaging/ofono-binder/7ktel-binder-inventory /src/direct-stage/usr/bin/7ktel-binder-inventory
             test -x /src/direct-stage/usr/bin/7ktel-binder-inventory
+            test -x /src/direct-stage/usr/bin/7ktel-binder-list
             test -x /src/direct-stage/etc/init.d/ofono
             cat > /src/direct-stage/usr/share/7ktel/ofono-native-binder-build.txt <<EOF
           target=Alpine Linux 3.24 aarch64
