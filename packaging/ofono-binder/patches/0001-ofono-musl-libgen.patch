@@ -1,5 +1,4 @@
 diff --git a/src/log.c b/src/log.c
-index 0000000..0000000 100644
 --- a/src/log.c
 +++ b/src/log.c
 @@ -27,6 +27,7 @@
@@ -10,4 +9,3 @@ index 0000000..0000000 100644
 +#include <libgen.h>
  #include <string.h>
  #include <syslog.h>
- #ifdef __GLIBC__
