@@ -105,3 +105,19 @@ A successful build proves only that the Binder plugin compiles for Alpine
 aarch64 and its host unit tests pass. It does not prove radio service access,
 SIM readiness, SMS, voice, VoLTE, call audio or packet-data activation on the
 physical SM-A205W.
+
+
+## Read-only device inventory
+
+The artifact also installs `/usr/bin/7ktel-binder-inventory`. Run it from
+Alpine on the A205W before attempting to launch oFono:
+
+```sh
+/usr/bin/7ktel-binder-inventory
+```
+
+It reports Binder device-node presence and permissions, binderfs visibility,
+and (when the Android `lshal` utility is available) matching HIDL radio
+service names. It only enumerates metadata; it does not start or stop `cbd`,
+open modem IPC, register a radio callback, change `rmnet0`, or modify routes
+or DNS. An absent `lshal` means service enumeration remains unverified.
