@@ -184,6 +184,15 @@ static int data_control_set(int enabled) {
     return strstr(response,"\"accepted\":true") &&
            strstr(response,expected) ? 0 : -1;
 }
+static void utf8_backspace(char *value)
+{
+    size_t n;
+    if (!value) return;
+    n = strlen(value);
+    if (!n) return;
+    do { --n; } while (n > 0 && (((unsigned char)value[n] & 0xc0u) == 0x80u));
+    value[n] = '\0';
+}
 static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
                  const char *head,const char *value,const char *detail) {
     SDL_Color a={245,248,255,255}, b={160,176,198,255};
@@ -236,6 +245,10 @@ int main(int argc,char **argv) {
                 SDL_GetRendererOutputSize(ren,&w,&h);
             else if(ev.type==SDL_MOUSEBUTTONDOWN) { x=ev.button.x; y=ev.button.y; }
             else if(ev.type==SDL_FINGERDOWN) { x=(int)(ev.tfinger.x*w); y=(int)(ev.tfinger.y*h); }
+            else if(ev.type==SDL_TEXTINPUT && current==PHONE) {
+                size_t n=strlen(dial_number), add=strlen(ev.text.text);
+                if(n+add<sizeof(dial_number)) memcpy(dial_number+n,ev.text.text,add+1u);
+            }
             else if(ev.type==SDL_TEXTINPUT && current==SMS && (sms_field==0 || sms_field==1)) {
                 char *v=sms_field==0?sms_number:sms_body;
                 size_t cap=sms_field==0?sizeof(sms_number):sizeof(sms_body);
@@ -248,9 +261,12 @@ int main(int argc,char **argv) {
                 size_t n=strlen(v[edit_field]), add=strlen(ev.text.text);
                 if(n+add<cap[edit_field]) memcpy(v[edit_field]+n,ev.text.text,add+1u);
             }
+            else if(ev.type==SDL_KEYDOWN && current==PHONE && ev.key.keysym.sym==SDLK_BACKSPACE) {
+                utf8_backspace(dial_number);
+            }
             else if(ev.type==SDL_KEYDOWN && current==SMS && ev.key.keysym.sym==SDLK_BACKSPACE) {
                 char *v=sms_field==0?sms_number:sms_body;
-                size_t n=strlen(v); if(n) v[n-1u]='\\0';
+                utf8_backspace(v);
             }
             else if(ev.type==SDL_KEYDOWN && current==APN_EDIT && ev.key.keysym.sym==SDLK_BACKSPACE && edit_field<4) {
                 char *v[4]={edit_name,edit_apn,edit_user,edit_password};
@@ -281,6 +297,8 @@ int main(int argc,char **argv) {
             } else if(current==SMS && y>=350 && y<850) { sms_field=1; SDL_StartTextInput();
             } else if(current==SMS && y>=900 && y<990) {
                 snprintf(data_control_message,sizeof(data_control_message),"Envoi SMS indisponible : backend SMS absent");
+            } else if(current==PHONE && y>=180 && y<292) {
+                SDL_StartTextInput();
             } else if(current==PHONE && y>=470 && y<1010 && x>=22 && x<w-22) {
                 static const char *keys[12]={"1","2","3","4","5","6","7","8","9","*","0","#"};
                 int col=(x-22)*3/(w-44); int row=(y-470)/135; int k=row*3+col;
@@ -366,6 +384,7 @@ int main(int argc,char **argv) {
             label(ren,font,"Telephone",22,130,w-44,white);
             rect(ren,22,180,w-44,112,27,43,64);
             label(ren,font,dial_number[0]?dial_number:"Saisir un numero",42,216,w-84,white);
+            label(ren,font,"Toucher ici pour saisir au clavier",42,266,w-84,muted);
             { static const char *keys[12]={"1","2","3","4","5","6","7","8","9","*","0","#"}; int k;
               for(k=0;k<12;k++) { int col=k%3; int row=k/3; int bx=22+col*(w-44)/3; int bw=(w-44)/3-8; int by=470+row*135;
                 rect(ren,bx+4,by,bw,112,35,52,73);
