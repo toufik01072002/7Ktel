@@ -18,7 +18,7 @@ jobs:
         uses: docker://alpine:3.24
         with:
           entrypoint: /bin/sh
-          args: -c "apk add --no-cache build-base python3 file && make clean check all && file build/7ktel build/7ktel-modemd && mkdir -p dist && cp build/7ktel build/7ktel-modemd dist/ && tar -czf 7ktel-alpine-aarch64.tar.gz -C dist ."
+          args: -c "apk add --no-cache build-base python3 file dbus-dev && make clean check all && file build/7ktel build/7ktel-modemd && mkdir -p dist && cp build/7ktel build/7ktel-modemd dist/ && tar -czf 7ktel-alpine-aarch64.tar.gz -C dist ."
       - name: Upload ARM64 binaries
         uses: actions/upload-artifact@v4
         with:
