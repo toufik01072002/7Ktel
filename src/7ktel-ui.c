@@ -243,6 +243,7 @@ int main(int argc,char **argv) {
     {
         char response[KTEL_CLIENT_RESPONSE_MAX];
         daemon_ok = ktel_client_request(NULL,"status",response,sizeof(response)) == 0;
+        snprintf(daemon_text,sizeof(daemon_text),"%s",daemon_ok?"API locale active":"Service modem indisponible");
     }
     apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
     data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
@@ -387,7 +388,7 @@ int main(int argc,char **argv) {
         if(current==HOME) {
             label(ren,font,"Vue generale",22,130,w-44,white);
             card(ren,font,22,176,(w-58)/2,148,"SERVICE 7KTEL",daemon_ok?"Disponible":"Indisponible",daemon_ok?"API locale repond":"Socket daemon inaccessible");
-            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",sim_detect[0]=='1'?"Detectee":"Signal inconnu", "Lecture sysfs brute - polarite a confirmer");
+            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",sim_detect[0]=='1'?"Valeur sysfs : 1":(sim_detect[0]=='0'?"Valeur sysfs : 0":"Signal inconnu"), "Lecture sysfs brute - polarite a confirmer");
             card(ren,font,22,340,(w-58)/2,148,"INTERFACE MOBILE",ifname,state);
             card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"PORTEUSE",carrier,"Valeur sysfs carrier");
             card(ren,font,22,510,w-44,150,"RESEAU RADIO",radio_registration,radio_detail);
