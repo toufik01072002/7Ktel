@@ -69,6 +69,7 @@ jobs:
             test -s "/src/direct-stage$plugindir/binderplugin.so"
             readelf -h "/src/direct-stage$plugindir/binderplugin.so" | grep -q AArch64
 
+            mkdir -p /src/direct-stage/usr/bin
             cc -O2 -Wall -Wextra -Werror $(pkg-config --cflags libgbinder glib-2.0) /src/packaging/ofono-binder/7ktel-binder-list.c $(pkg-config --libs libgbinder glib-2.0) -o /src/direct-stage/usr/bin/7ktel-binder-list
             readelf -h /src/direct-stage/usr/bin/7ktel-binder-list | grep -q AArch64
             sh -n /src/packaging/ofono-binder/ofono.openrc
