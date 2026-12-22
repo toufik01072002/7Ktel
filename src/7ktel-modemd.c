@@ -37,7 +37,6 @@ static struct ktel_data_state mobile_data;
 #define REQUEST_MAX 512
 #define REQUEST_TIMEOUT_MS 2000
 #define SIM_DETECT_PATH "/sys/devices/platform/10000.mif_pdata/sim/ds_detect"
-static int sim_hardware_access;
 static int sim_detect_value = -1;
 
 static volatile sig_atomic_t stopping;
@@ -173,9 +172,9 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             "\"version\":\"" VERSION "\",\"mode\":\"%s\","
             "\"hardware_access\":%s,\"transport\":\"%s\","
             "\"sim_source\":\"%s\",\"physical_detect\":\"%s\",\"physical_detect_source\":\"sysfs\"}\n",
-            "offline", "false", "sysfs_readonly",
-            sim_detect_value == 0 ? "0" : sim_detect_value == 1 ? "1" : "unknown",
-            ktel_sim_service_source(sim_service));
+             "offline", "false", "sysfs_readonly",
+            ktel_sim_service_source(sim_service),
+            sim_detect_value == 0 ? "0" : sim_detect_value == 1 ? "1" : "unknown");
         if (n > 0 && (size_t)n < sizeof(daemon_status_json))
             response = daemon_status_json;
         else
@@ -376,7 +375,6 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
 static void refresh_sim_backend(void)
 {
     int value = -1;
-    sim_hardware_access = 0;
     if (ktel_sim_sysfs_read_detect(SIM_DETECT_PATH, &value) == 0)
         sim_detect_value = value;
     else
