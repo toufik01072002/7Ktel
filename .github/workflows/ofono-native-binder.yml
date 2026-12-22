@@ -27,8 +27,8 @@ jobs:
             git -C /tmp/libglibutil checkout 200226596c201bb9e8a768284137c3ed33e2303f
             cd /tmp/libglibutil
             make release pkgconfig
-            make install-dev
-            make install DESTDIR=/src/direct-stage
+            make install-dev LIBDIR=usr/local/lib
+            make install DESTDIR=/src/direct-stage LIBDIR=usr/local/lib
 
             git clone https://github.com/mer-hybris/libgbinder.git /tmp/libgbinder
             git -C /tmp/libgbinder checkout 2e7b22216ee1004f00421ea33c16dc63218f32e3
@@ -49,12 +49,12 @@ jobs:
             cd /tmp/ofono-sailfish/ofono
             patch -p1 < /src/packaging/ofono-binder/patches/0001-ofono-musl-libgen.patch
             ./bootstrap
-            ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-rilmodem --disable-isimodem --disable-qmimodem --disable-atmodem --disable-phonesim --disable-udev --disable-bluetooth --disable-sailfish-bt --disable-sailfish-provision --disable-sailfish-pushforwarder --disable-sailfish-access --disable-sailfish-debuglog --disable-provision --disable-tools --disable-test
+            ./configure --prefix=/usr/local --sysconfdir=/etc --localstatedir=/var --disable-rilmodem --disable-isimodem --disable-qmimodem --disable-atmodem --disable-phonesim --disable-udev --disable-bluetooth --disable-sailfish-bt --disable-sailfish-provision --disable-sailfish-pushforwarder --disable-sailfish-access --disable-sailfish-debuglog --disable-provision --disable-tools --disable-test
             make -j2
             make install
             make install DESTDIR=/src/direct-stage
             pkg-config --exists ofono
-            test -s /usr/include/ofono/plugin.h
+            test -s /usr/local/include/ofono/plugin.h
 
             pkg-config --exists ofono libgbinder-radio libgbinder libglibutil
             git clone https://github.com/mer-hybris/ofono-binder-plugin.git /tmp/ofono-binder-plugin
