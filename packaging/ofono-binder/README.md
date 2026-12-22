@@ -123,3 +123,28 @@ and (when the Android `lshal` utility is available) matching HIDL radio
 service names. It only enumerates metadata; it does not start or stop `cbd`,
 open modem IPC, register a radio callback, change `rmnet0`, or modify routes
 or DNS. An absent `lshal` means service enumeration remains unverified.
+
+
+## First installation and safety check
+
+The artifact installs its libraries and oFono binary under `/usr/local`, so it
+does not overwrite Alpine's package-managed `/usr/lib` libraries. It also
+installs the Binder config, guarded OpenRC service, and read-only inventory
+utility.
+
+After downloading the GitHub Actions artifact and extracting its ZIP, install
+the inner tar archive as root:
+
+```sh
+tar -xzf 7ktel-ofono-native-binder-aarch64.tar.gz -C /
+/usr/bin/7ktel-binder-inventory
+```
+
+The inventory command only lists Binder nodes, existing radio processes and
+HIDL radio services. It does not open Samsung modem IPC nodes, start or stop
+radio processes, or alter networking.
+
+Do not start `ofono` yet. First review the inventory output and verify that
+the HIDL service is available and that no existing Android telephony client
+would compete for the IRadio response callback. Do not stop or restart
+`cbd`, `rild`, or any existing radio process to make the test pass.
