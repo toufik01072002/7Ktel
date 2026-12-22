@@ -27,6 +27,7 @@
 #include "7ktel/net_collector.h"
 #include "7ktel/data_controller.h"
 #include "7ktel/radio_runtime_probe.h"
+#include "7ktel/radio_sipc.h"
 
 #define VERSION "0.2.0"
 #define API_VERSION "1"
@@ -34,6 +35,7 @@
 #define DEFAULT_LOCK "/run/7ktel/modemd.lock"
 #define DEFAULT_APN_PROFILE "/etc/7ktel/apn-profile"
 static struct ktel_data_state mobile_data;
+static struct ktel_radio_snapshot radio_snapshot;
 #define REQUEST_MAX 512
 #define REQUEST_TIMEOUT_MS 2000
 #define SIM_DETECT_PATH "/sys/devices/platform/10000.mif_pdata/sim/ds_detect"
@@ -43,6 +45,15 @@ static volatile sig_atomic_t stopping;
 static int instance_lock_fd = -1;
 
 static void on_signal(int sig) { (void)sig; stopping = 1; }
+
+static void radio_fmt_handler(const struct ktel_route_message *message, void *context)
+{
+    struct ktel_radio_snapshot *snapshot = context;
+    if (!message || !snapshot || message->route != KTEL_ROUTE_FMT ||
+        !message->payload || message->payload_len == 0)
+        return;
+    (void)ktel_radio_sipc_decode_fmt(message->payload, message->payload_len, snapshot);
+}
 
 static int acquire_instance_lock(const char *path)
 {
@@ -164,6 +175,7 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
     char event_next[320];
     char apn_status[512];
     char data_status[640];
+    char radio_status[512];
     const struct ktel_sim_state *sim = ktel_sim_service_state(sim_service);
     const struct ktel_sim_identity *identity = ktel_sim_service_identity(sim_service);
     if (strcmp(request, "7KTEL/1 status") == 0) {
@@ -228,6 +240,22 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             rc == 0 ? ktel_data_control_state_name(control.state) : "unavailable",
             rc == 0 && control.backend_available ? "true" : "false");
         if (n > 0 && (size_t)n < sizeof(data_status)) response = data_status;
+        else send_error(fd, "internal_error");
+    }
+    else if (strcmp(request, "7KTEL/1 radio-status") == 0) {
+        int n = snprintf(radio_status, sizeof(radio_status),
+            "{\"api_version\":\"1\",\"registration\":\"%s\",\"technology\":\"%s\",\"plmn\":%s%s%s,\"operator_name\":null,\"signal_dbm\":null,\"registration_valid\":%s,\"technology_valid\":%s,\"plmn_valid\":%s,\"sequence\":%llu,\"radio_source\":\"%s\",\"hardware_access\":false}\\n",
+            radio_snapshot.registration_valid ? ktel_registration_name(radio_snapshot.registration) : "unknown",
+            radio_snapshot.technology_valid ? ktel_radio_technology_name(radio_snapshot.technology) : "unknown",
+            radio_snapshot.plmn_valid ? "\"" : "",
+            radio_snapshot.plmn_valid ? radio_snapshot.plmn : "null",
+            radio_snapshot.plmn_valid ? "\"" : "",
+            radio_snapshot.registration_valid ? "true" : "false",
+            radio_snapshot.technology_valid ? "true" : "false",
+            radio_snapshot.plmn_valid ? "true" : "false",
+            (unsigned long long)radio_snapshot.sequence,
+            (radio_snapshot.registration_valid || radio_snapshot.technology_valid || radio_snapshot.plmn_valid) ? "sipc_fmt" : "unavailable");
+        if (n > 0 && (size_t)n < sizeof(radio_status)) response = radio_status;
         else send_error(fd, "internal_error");
     }
     else if (strcmp(request, "7KTEL/1 data-status") == 0) {
@@ -493,6 +521,15 @@ static int serve(const char *path, const char *lock_path, const char *apn_profil
     }
     dispatcher = ktel_dispatcher_create(router);
     if (!dispatcher) { perror("dispatcher initialization"); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1; }
+    memset(&radio_snapshot, 0, sizeof(radio_snapshot));
+    if (ktel_dispatcher_register(dispatcher, KTEL_ROUTE_FMT,
+                                 radio_fmt_handler, &radio_snapshot) != 0) {
+        fprintf(stderr, "FMT radio consumer registration failed\\n");
+        ktel_dispatcher_destroy(dispatcher);
+        ktel_event_bus_destroy(events);
+        ktel_router_destroy(router);
+        return 1;
+    }
     server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (server < 0) { perror("socket"); ktel_dispatcher_destroy(dispatcher); ktel_event_bus_destroy(events); ktel_router_destroy(router); return 1; }
     memset(&addr, 0, sizeof(addr));
@@ -520,6 +557,7 @@ static int serve(const char *path, const char *lock_path, const char *apn_profil
         struct pollfd listener = { .fd = server, .events = POLLIN };
         int poll_result = poll(&listener, 1, 1000);
         refresh_sim_backend();
+        while (ktel_dispatcher_dispatch_one(dispatcher, KTEL_ROUTE_FMT) == 0) { }
         if (poll_result == 0) continue;
         if (poll_result < 0) {
             if (errno == EINTR) continue;
