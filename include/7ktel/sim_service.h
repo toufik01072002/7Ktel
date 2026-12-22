@@ -8,7 +8,8 @@ struct ktel_event_bus;
 enum ktel_sim_source {
     KTEL_SIM_SOURCE_OFFLINE = 0,
     KTEL_SIM_SOURCE_LOCAL_CONTROL,
-    KTEL_SIM_SOURCE_BACKEND
+    KTEL_SIM_SOURCE_BACKEND,
+    KTEL_SIM_SOURCE_SYSFS
 };
 
 struct ktel_sim_snapshot {
@@ -45,6 +46,8 @@ const struct ktel_sim_state *ktel_sim_service_state(
 const struct ktel_sim_identity *ktel_sim_service_identity(
     const struct ktel_sim_service *service);
 void ktel_sim_service_backend_unavailable(struct ktel_sim_service *service);
+/* A205W ds_detect: 1 means physically inserted; 0 means absent. */
+int ktel_sim_service_apply_physical_detect(struct ktel_sim_service *service, int value);
 int ktel_sim_service_apply_backend_snapshot(
     struct ktel_sim_service *service,
     const struct ktel_sim_snapshot *snapshot);
