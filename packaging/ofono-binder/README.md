@@ -39,6 +39,8 @@ configuration, or control the display.
 
 - `mer-hybris/ofono-binder-plugin`:
   `89e78ff2faec474510c995301dd4e6b0717d6613`
+- `sailfishos/libglibutil`:
+  `200226596c201bb9e8a768284137c3ed33e2303f`
 - `mer-hybris/libgbinder`:
   `2e7b22216ee1004f00421ea33c16dc63218f32e3`
 - `mer-hybris/libgbinder-radio`:
@@ -53,7 +55,7 @@ configuration, or control the display.
 
 Workflow: `.github/workflows/ofono-native-binder.yml`
 
-The workflow builds the matching libgbinder and Sailfish oFono runtime, then
+The workflow builds the matching libglibutil, libgbinder, libgbinder-radio and Sailfish oFono runtime, then
 compiles the AArch64 plugin in Alpine 3.24, runs the upstream plugin unit tests
 and verifies the resulting ELF architecture. A small patch adds the missing
 musl `libgen.h` declaration to the Sailfish oFono build. If successful,
