@@ -43,9 +43,9 @@ $(TARGET): src/7ktel.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $< -o $@
 
-$(MODEMD): src/7ktel-modemd.c src/radio_runtime_probe.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/sim_sysfs_backend.c src/event.c src/apn.c src/apn_store.c src/data_state.c src/net_collector.c src/data_controller.c src/data_backend.c include/7ktel/net_collector.h include/7ktel/data_state.h include/7ktel/data_controller.h include/7ktel/data_backend.h include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h include/7ktel/sim_service.h include/7ktel/sim_sysfs_backend.h include/7ktel/apn.h include/7ktel/apn_store.h
+$(MODEMD): src/7ktel-modemd.c src/radio_sipc.c src/radio_runtime_probe.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/sim_sysfs_backend.c src/event.c src/apn.c src/apn_store.c src/data_state.c src/net_collector.c src/data_controller.c src/data_backend.c include/7ktel/net_collector.h include/7ktel/data_state.h include/7ktel/radio_sipc.h include/7ktel/data_controller.h include/7ktel/data_backend.h include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h include/7ktel/sim_service.h include/7ktel/sim_sysfs_backend.h include/7ktel/apn.h include/7ktel/apn_store.h
 	mkdir -p build
-	$(CC) $(CFLAGS) src/7ktel-modemd.c src/radio_runtime_probe.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/sim_sysfs_backend.c src/event.c src/apn.c src/apn_store.c src/data_state.c src/net_collector.c src/data_controller.c src/data_backend.c -o $@
+	$(CC) $(CFLAGS) src/7ktel-modemd.c src/radio_sipc.c src/radio_runtime_probe.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/sim_sysfs_backend.c src/event.c src/apn.c src/apn_store.c src/data_state.c src/net_collector.c src/data_controller.c src/data_backend.c -o $@
 
 $(CTL): src/7ktelctl.c src/client.c src/apn.c include/7ktel/client.h include/7ktel/apn.h
 	mkdir -p build
