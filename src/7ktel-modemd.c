@@ -283,7 +283,7 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             "{\"api_version\":\"1\",\"registration\":\"%s\",\"technology\":\"%s\","
             "\"session\":\"%s\",\"interface_state\":\"%s\",\"interface\":\"%s\","
             "\"rx_bytes\":%llu,\"tx_bytes\":%llu,\"ipv4\":\"%s\",\"ipv6\":\"%s\",\"sequence\":%llu,"
-            "\"radio_source\":\"offline\",\"interface_source\":\"%s\",\"hardware_access\":false}\n",
+            "\"radio_source\":\"%s\",\"interface_source\":\"%s\",\"hardware_access\":false}\n",
             ktel_registration_name(radio_snapshot.registration_valid ?
                 radio_snapshot.registration : mobile_data.registration),
             ktel_radio_technology_name(radio_snapshot.technology_valid ?
@@ -295,6 +295,7 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             (unsigned long long)mobile_data.tx_bytes,
             mobile_data.ipv4, mobile_data.ipv6,
             (unsigned long long)mobile_data.sequence,
+            ofono_active ? "ofono-dbus" : "offline",
             collect_rc == 0 ? "sysfs" : "unavailable");
         if (n > 0 && (size_t)n < sizeof(data_status))
             response = data_status;
