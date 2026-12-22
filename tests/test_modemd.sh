@@ -120,6 +120,8 @@ assert '"mode":"offline"' in data, data
 assert '"hardware_access":false' in data, data
 assert '"transport":"unavailable"' in data, data
 assert '"sim_source":"offline"' in data, data
+assert '"physical_detect":"unknown"' in data, data
+assert '"physical_detect_source":"sysfs"' in data, data
 data = request(b"7KTEL/1 route-stats\n")
 assert '"router":"ready"' in data, data
 assert '"fmt":{"messages":0,"bytes":0}' in data, data
