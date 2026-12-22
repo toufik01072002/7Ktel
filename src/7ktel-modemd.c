@@ -244,7 +244,7 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
     }
     else if (strcmp(request, "7KTEL/1 radio-status") == 0) {
         int n = snprintf(radio_status, sizeof(radio_status),
-            "{\"api_version\":\"1\",\"registration\":\"%s\",\"technology\":\"%s\",\"plmn\":%s%s%s,\"operator_name\":null,\"signal_dbm\":null,\"registration_valid\":%s,\"technology_valid\":%s,\"plmn_valid\":%s,\"sequence\":%llu,\"radio_source\":\"%s\",\"hardware_access\":false}\\n",
+            "{\"api_version\":\"1\",\"registration\":\"%s\",\"technology\":\"%s\",\"plmn\":%s%s%s,\"operator_name\":null,\"signal_dbm\":null,\"registration_valid\":%s,\"technology_valid\":%s,\"plmn_valid\":%s,\"sequence\":%llu,\"radio_source\":\"%s\",\"hardware_access\":false}\n",
             radio_snapshot.registration_valid ? ktel_registration_name(radio_snapshot.registration) : "unknown",
             radio_snapshot.technology_valid ? ktel_radio_technology_name(radio_snapshot.technology) : "unknown",
             radio_snapshot.plmn_valid ? "\"" : "",
