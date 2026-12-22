@@ -26,6 +26,8 @@ for the Binder transport approach documented by SailfishOS for Android BSP
   commit `4937906a3d5574333f285dd073a08ece028e9de1`
 - ofono-ril-binder-plugin: `mer-hybris/ofono-ril-binder-plugin`
   commit `37d407ac30d56b9e914326a8bf5ba46d6b37df00`
+- Sailfish oFono RIL constants header: `sailfishos/ofono`
+  commit `4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7`
 
 Alpine v3.24 provides oFono development files, libgbinder and libglibutil.
 It does not provide libgrilio or libgbinder-radio in the aarch64 community
@@ -44,6 +46,11 @@ Expected staged files:
 
 - `/usr/lib/ofono/plugins/rilbinderplugin.so`
 - `/usr/lib/libgrilio-binder.so.1.2.8`
+
+The build uses Alpine's `ofono-dev` headers plus the pinned Sailfish RIL constants
+header, which is not exported by Alpine's development package. This only fills
+the missing compile-time constants header; it does not replace Alpine's oFono
+runtime or prove binary compatibility with the Sailfish oFono fork.
 
 The artifact is a build-validation package, not a ready-to-run modem stack.
 The exact oFono plugin ABI, dynamic dependencies and runtime configuration
