@@ -96,6 +96,12 @@ jobs:
           test -s "$GITHUB_WORKSPACE/direct-stage$plugindir/binderplugin.so"
           readelf -h "$GITHUB_WORKSPACE/direct-stage$plugindir/binderplugin.so" | grep -q 'AArch64'
 
+      - name: Install conservative A205W Binder configuration
+        run: |
+          set -eu
+          mkdir -p direct-stage/etc/ofono
+          install -m 0644 packaging/ofono-binder/binder.conf direct-stage/etc/ofono/binder.conf
+
       - name: Record build manifest
         run: |
           set -eu
