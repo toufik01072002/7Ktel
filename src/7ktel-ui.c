@@ -128,6 +128,8 @@ static void sim_status(char *status,size_t status_cap,char *source,size_t source
     }
     json_field(response,"sim",status,status_cap,"unknown");
     json_field(response,"source",source,source_cap,"offline");
+    if (strcmp(source,"backend") == 0)
+        snprintf(source,source_cap,"oFono / Binder");
     json_field(response,"physical_detect",detect,detect_cap,"unknown");
     snprintf(hardware,hardware_cap,"%s",
              strstr(response,"\"hardware_access\":true") ? "true" : "false");
@@ -181,6 +183,8 @@ static void radio_status(char *registration,size_t reg_cap,char *technology,size
     json_field(response,"technology",technology,rat_cap,"unknown");
     json_field(response,"plmn",plmn,plmn_cap,"--");
     json_field(response,"radio_source",source,source_cap,"unavailable");
+    if (strcmp(source,"ofono-dbus") == 0)
+        snprintf(source,source_cap,"oFono Binder");
     json_field(response,"operator_name",operator_name,operator_cap,"--");
     json_value_field(response,"signal_percent",signal,signal_cap,"--");
     if (strcmp(plmn,"null") == 0) snprintf(plmn,plmn_cap,"--");
