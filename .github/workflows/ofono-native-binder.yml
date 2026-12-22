@@ -1,0 +1,73 @@
+name: Alpine oFono native Binder plugin
+
+on:
+  push:
+    branches:
+      - feature/transport-core-v1
+    paths:
+      - ".github/workflows/ofono-native-binder.yml"
+      - "packaging/ofono-binder/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-aarch64:
+    runs-on: ubuntu-24.04
+    container:
+      image: alpine:3.24
+    steps:
+      - name: Install Alpine build dependencies
+        run: |
+          apk add --no-cache \
+            build-base binutils git pkgconf curl \
+            glib-dev dbus-dev ofono-dev \
+            libgbinder-dev libglibutil-dev mce-dev
+
+      - name: Build libgbinder-radio
+        run: |
+          set -eu
+          git clone https://github.com/mer-hybris/libgbinder-radio.git /tmp/libgbinder-radio
+          git -C /tmp/libgbinder-radio checkout 4937906a3d5574333f285dd073a08ece028e9de1
+          cd /tmp/libgbinder-radio
+          make release pkgconfig
+          make install-dev
+
+      - name: Build Sailfish direct Binder telephony plugin
+        run: |
+          set -eu
+          pkg-config --exists ofono libgbinder-radio libgbinder libglibutil libmce-glib
+          git clone https://github.com/mer-hybris/ofono-binder-plugin.git /tmp/ofono-binder-plugin
+          git -C /tmp/ofono-binder-plugin checkout 89e78ff2faec474510c995301dd4e6b0717d6613
+          cd /tmp/ofono-binder-plugin
+          make release
+          make test
+          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
+          plugindir="$(pkg-config --variable=plugindir ofono)"
+          test -s "$GITHUB_WORKSPACE/direct-stage$plugindir/binderplugin.so"
+          readelf -h "$GITHUB_WORKSPACE/direct-stage$plugindir/binderplugin.so" | grep -q 'AArch64'
+
+      - name: Record build manifest
+        run: |
+          set -eu
+          mkdir -p direct-stage/usr/share/7ktel
+          cat > direct-stage/usr/share/7ktel/ofono-native-binder-build.txt <<'EOF'
+          target=Alpine Linux 3.24 aarch64
+          plugin=mer-hybris/ofono-binder-plugin
+          plugin_commit=89e78ff2faec474510c995301dd4e6b0717d6613
+          libgbinder-radio_commit=4937906a3d5574333f285dd073a08ece028e9de1
+          hardware_target=Samsung Galaxy A20 SM-A205W
+          radio_hal=Android Radio HIDL (firmware inventory: 1.4)
+          build_test=passed-if-workflow-succeeds
+          hardware_test=not-performed
+          EOF
+          tar -czf 7ktel-ofono-native-binder-aarch64.tar.gz -C direct-stage .
+          sha256sum 7ktel-ofono-native-binder-aarch64.tar.gz
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7ktel-ofono-native-binder-alpine-aarch64
+          path: 7ktel-ofono-native-binder-aarch64.tar.gz
+          if-no-files-found: error
