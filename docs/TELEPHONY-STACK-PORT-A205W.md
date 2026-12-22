@@ -2,9 +2,10 @@
 
 ## Decision
 
-Use the SailfishOS/UBports oFono telephony stack as the high-level cellular
-manager, with the `ofono-binder-plugin` (and its Binder transport libraries)
-as the Android radio adapter.
+Use the SailfishOS oFono fork as the high-level cellular manager, with the
+direct `ofono-binder-plugin` as the Android IRadio adapter. This plugin
+replaces the classic oFono RIL driver and talks to Android Radio HIDL through
+`libgbinder-radio`; it is the selected path for the A205W.
 
 Do not use upstream ModemManager as the primary A205W backend: its standard
 plugins target AT, QMI, MBIM and other supported modem transports, and its
@@ -35,7 +36,7 @@ A205W modem firmware + kernel drivers
               |
     Android HIDL Binder (hwbinder)
               |
-      libgbinder + radio support
+      libgbinder-radio + libgbinder
               |
       ofono-binder-plugin
               |
@@ -77,18 +78,20 @@ policy layer and graphical interface.
 
 1. oFono Sailfish fork compatible with the Binder plugin (not an arbitrary
    upstream oFono build).
-2. `libgbinder`, `libgbinder-radio`, `libgrilio` and the Binder transport
-   library used by the selected plugin revision.
-3. `ofono-binder-plugin`.
+2. `libglibutil`, `libgbinder`, and `libgbinder-radio` from compatible pinned
+   revisions.
+3. `ofono-binder-plugin`, built with the Alpine sysfs adapter in
+   `packaging/ofono-binder/binder_system_alpine.c`.
 4. OpenRC service and oFono Binder configuration for the A205W, generated
    only after the live radio service names have been verified.
-5. A 7Ktel adapter that consumes oFono's D-Bus API and maps modem, SIM,
-   network, SMS and call events to the existing 7Ktel daemon API.
+5. The existing 7Ktel D-Bus observer, which currently maps SIM state,
+   ICCID/IMSI availability, network registration, RAT, PLMN, operator name,
+   and signal percentage into the daemon API and graphical UI.
 
-Alpine v3.24/v3.25 already packages oFono and libgbinder for aarch64, but the
-Sailfish oFono fork and the radio Binder plugin may require separate Alpine
-APKBUILD recipes and dependency pinning. Do not assume the stock Alpine oFono
-package is ABI-compatible with the Sailfish Binder plugin.
+The pinned Alpine build workflow compiles libglibutil, libgbinder,
+libgbinder-radio, the Sailfish oFono fork and the direct Binder plugin together.
+The workflow is a software build gate only; the A205W Binder service and
+runtime ABI still require device validation.
 
 ## Porting gates
 
@@ -132,8 +135,8 @@ package is ABI-compatible with the Sailfish Binder plugin.
 
 ## Upstream references
 
-- SailfishOS Binder plugin: https://github.com/mer-hybris/ofono-binder-plugin
-- Binder transport for oFono RIL: https://github.com/mer-hybris/ofono-ril-binder-plugin
+- SailfishOS direct Binder plugin: https://github.com/mer-hybris/ofono-binder-plugin
+- Legacy RIL transport alternative (not selected): https://github.com/mer-hybris/ofono-ril-binder-plugin
 - SailfishOS oFono architecture: https://docs.sailfishos.org/Reference/Core_Areas_and_APIs/Networking/Cellular_Modem_Abstraction/
 - Android radio HAL overview: https://docs.sailfishos.org/Reference/Core_Areas_and_APIs/Networking/Android_Telephony_Hardware_Abstraction_Layer/
 - Alpine oFono package: https://pkgs.alpinelinux.org/package/v3.25/community/aarch64/ofono
