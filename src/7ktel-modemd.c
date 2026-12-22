@@ -524,7 +524,7 @@ static int serve(const char *path, const char *lock_path, const char *apn_profil
     memset(&radio_snapshot, 0, sizeof(radio_snapshot));
     if (ktel_dispatcher_register(dispatcher, KTEL_ROUTE_FMT,
                                  radio_fmt_handler, &radio_snapshot) != 0) {
-        fprintf(stderr, "FMT radio consumer registration failed\\n");
+        fprintf(stderr, "FMT radio consumer registration failed\n");
         ktel_dispatcher_destroy(dispatcher);
         ktel_event_bus_destroy(events);
         ktel_router_destroy(router);
