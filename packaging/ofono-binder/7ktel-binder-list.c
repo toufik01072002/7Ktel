@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 #include <gbinder_servicemanager.h>
 #include <glib.h>
@@ -25,6 +26,10 @@ int main(int argc, char **argv)
     char **item;
     unsigned int matches = 0;
 
+    if (argc > 2) {
+        fprintf(stderr, "Usage: %s [BINDER_DEVICE]\n", argv[0]);
+        return 2;
+    }
     if (access(device, R_OK | W_OK) != 0) {
         fprintf(stderr, "Binder device is not accessible: %s\n", device);
         return 2;
