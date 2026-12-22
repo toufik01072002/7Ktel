@@ -74,12 +74,12 @@ int main(void)
         assert(ktel_sim_service_state(&service)->status == KTEL_SIM_ABSENT);
 
         assert(ktel_sim_service_apply_physical_detect(&service, 1) == 0);
-    assert(ktel_sim_service_state(&service)->status == KTEL_SIM_NOT_READY);
-    assert(strcmp(ktel_sim_service_source(&service), "sysfs") == 0);
-    assert(ktel_sim_service_apply_physical_detect(&service, 0) == 0);
-    assert(ktel_sim_service_state(&service)->status == KTEL_SIM_ABSENT);
-    assert(ktel_sim_service_apply_physical_detect(&service, 2) == -EINVAL);
-    ktel_sim_service_backend_unavailable(&service);
+        assert(ktel_sim_service_state(&service)->status == KTEL_SIM_NOT_READY);
+        assert(strcmp(ktel_sim_service_source(&service), "sysfs") == 0);
+        assert(ktel_sim_service_apply_physical_detect(&service, 0) == 0);
+        assert(ktel_sim_service_state(&service)->status == KTEL_SIM_ABSENT);
+        assert(ktel_sim_service_apply_physical_detect(&service, 2) == -EINVAL);
+        ktel_sim_service_backend_unavailable(&service);
         assert(strcmp(ktel_sim_service_source(&service), "offline") == 0);
         assert(ktel_sim_service_state(&service)->status == KTEL_SIM_UNKNOWN);
         assert(!ktel_sim_identity_has_imsi(
