@@ -204,6 +204,7 @@ int main(int argc,char **argv) {
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
     char radio_registration[32]="Inconnu",radio_technology[20]="Inconnue";
     char radio_plmn[16]="--",radio_source[24]="unavailable";
+    char radio_detail[96]="RAT inconnue - PLMN indisponible";
     char sim_state[32]="unknown",sim_source[32]="offline",sim_hardware[8]="false";
     char sim_detect[16]="unknown";
     char runtime_binder[24]="--/3",runtime_ipc[24]="--/2";
@@ -310,6 +311,7 @@ int main(int argc,char **argv) {
             apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
             data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
             radio_status(radio_registration,sizeof(radio_registration),radio_technology,sizeof(radio_technology),radio_plmn,sizeof(radio_plmn),radio_source,sizeof(radio_source));
+            snprintf(radio_detail,sizeof(radio_detail),"RAT : %s - PLMN : %s",radio_technology,radio_plmn);
             data_backend_available=data_control_status(data_control,sizeof(data_control));
             sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                         sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
@@ -327,9 +329,8 @@ int main(int argc,char **argv) {
             card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",ktel_sim_ui_label(sim_state),strcmp(sim_hardware,"true")==0?"Lecture SIM authentifiee":"Signal SIM brut : sysfs");
             card(ren,font,22,340,(w-58)/2,148,"RESEAU","Non confirme","Enregistrement non disponible");
             card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"DONNEES 4G","Inactive","Aucune session confirmee");
-            card(ren,font,22,510,w-44,150,"RADIO",radio_registration,radio_technology);
-            label(ren,font,"PLMN :",40,632,100,muted);
-            label(ren,font,radio_plmn,145,632,w-180,white);
+            card(ren,font,22,510,w-44,150,"RESEAU RADIO",radio_registration,radio_detail);
+            label(ren,font,"Signal : non disponible",40,642,w-80,muted);
             rect(ren,22,690,w-44,100,35,48,67);
             label(ren,font,daemon_text,40,710,w-80,muted);
             label(ren,font,"Source radio : SIPC FMT en attente de trames",40,748,w-80,muted);
