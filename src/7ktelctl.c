@@ -10,7 +10,7 @@ static void usage(const char *program)
         "Usage: %s [--socket ABSOLUTE_PATH] COMMAND\n"
         "Commands: status version sim-status sim-identity event-stats "
         "events-next route-stats dispatch-stats data-status data-control-status "
-        "data-enable data-disable apn-status\n",
+        "data-enable data-disable apn-status radio-status\n",
         program);
 }
 
