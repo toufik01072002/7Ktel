@@ -238,6 +238,20 @@ int main(int argc,char **argv) {
     font=load_font();
     if(!font) { fprintf(stderr,"DejaVu Sans font not found\n"); SDL_DestroyRenderer(ren); SDL_DestroyWindow(win); TTF_Quit(); SDL_Quit(); return 1; }
     SDL_GetRendererOutputSize(ren,&w,&h);
+    /* Populate every visible value before the first frame. */
+    network(ifname,state,carrier,rx,tx);
+    {
+        char response[KTEL_CLIENT_RESPONSE_MAX];
+        daemon_ok = ktel_client_request(NULL,"status",response,sizeof(response)) == 0;
+    }
+    apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
+    data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
+    radio_status(radio_registration,sizeof(radio_registration),radio_technology,sizeof(radio_technology),radio_plmn,sizeof(radio_plmn),radio_source,sizeof(radio_source));
+    data_backend_available=data_control_status(data_control,sizeof(data_control));
+    sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
+               sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
+               runtime_ipc,sizeof(runtime_ipc),sim_detect,sizeof(sim_detect));
+    refresh=SDL_GetTicks();
     while(running) {
         while(SDL_PollEvent(&ev)) {
             int x=-1,y=-1;
