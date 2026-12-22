@@ -93,7 +93,7 @@ static void json_field(const char *json,const char *key,char *out,size_t cap,con
     out[n]='\0';
 }
 static void sim_status(char *status,size_t status_cap,char *source,size_t source_cap,char *hardware,size_t hardware_cap,
-                       char *binder,size_t binder_cap,char *ipc,size_t ipc_cap) {
+                       char *binder,size_t binder_cap,char *ipc,size_t ipc_cap,char *detect,size_t detect_cap) {
     char response[KTEL_CLIENT_RESPONSE_MAX];
     char *end = NULL;
     const char *field;
@@ -104,10 +104,12 @@ static void sim_status(char *status,size_t status_cap,char *source,size_t source
         snprintf(hardware,hardware_cap,"false");
         snprintf(binder,binder_cap,"indisponible");
         snprintf(ipc,ipc_cap,"indisponible");
+        snprintf(detect,detect_cap,"unknown");
         return;
     }
     json_field(response,"sim",status,status_cap,"unknown");
     json_field(response,"source",source,source_cap,"offline");
+    json_field(response,"physical_detect",detect,detect_cap,"unknown");
     snprintf(hardware,hardware_cap,"%s",
              strstr(response,"\"hardware_access\":true") ? "true" : "false");
     field = strstr(response,"\"binder_nodes\":");
@@ -185,6 +187,7 @@ int main(int argc,char **argv) {
     char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
     char sim_state[32]="unknown",sim_source[32]="offline",sim_hardware[8]="false";
+    char sim_detect[16]="unknown";
     char runtime_binder[24]="--/3",runtime_ipc[24]="--/2";
     char sim_test_message[112]="Touchez Actualiser pour interroger le service radio";
     char ipv4[KTEL_DATA_IPV4_MAX+1u]="--",ipv6[KTEL_DATA_IPV6_MAX+1u]="--";
@@ -244,11 +247,11 @@ int main(int argc,char **argv) {
                 refresh=0;
                 sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                            sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
-                           runtime_ipc,sizeof(runtime_ipc));
+                           runtime_ipc,sizeof(runtime_ipc),sim_detect,sizeof(sim_detect));
                 if(strcmp(sim_hardware,"true")==0)
                     snprintf(sim_test_message,sizeof(sim_test_message),"Lecture recue : %s",ktel_sim_ui_label(sim_state));
                 else
-                    snprintf(sim_test_message,sizeof(sim_test_message),"Aucune lecture SIM materielle disponible sous Alpine");
+                    snprintf(sim_test_message,sizeof(sim_test_message),"Signal ds_detect : %s (polarite a confirmer)",sim_detect)
             } else if(current==DATA && y>=1200 && y<1280) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
             } else if(current==APN_EDIT && y>=190 && y<710) {
@@ -365,8 +368,8 @@ int main(int argc,char **argv) {
             label(ren,font,"SIM 1",130,210,w-174,muted);
             label(ren,font,ktel_sim_ui_label(sim_state),44,278,w-88,white);
             label(ren,font,strcmp(sim_hardware,"true")==0 ?
-                  "Lecture materielle confirmee" :
-                  "En attente du backend radio Alpine",44,338,w-88,muted);
+                  sim_detect[0] == '1' ? "Signal materiel brut : 1" :
+                  (sim_detect[0] == '0' ? "Signal materiel brut : 0" : "Signal ds_detect indisponible"),44,338,w-88,muted);
             label(ren,font,"INFORMATIONS DE LA CARTE",22,430,w-44,white);
             card(ren,font,22,478,w-44,126,"ETAT",ktel_sim_ui_label(sim_state),
                  "Etat communique par le service 7Ktel");
@@ -376,7 +379,7 @@ int main(int argc,char **argv) {
             rect(ren,22,790,w-44,90,35,82,115);
             label(ren,font,"ACTUALISER L'ETAT DE LA CARTE SIM",42,818,w-84,white);
             label(ren,font,sim_test_message,22,910,w-44,muted);
-            label(ren,font,"La detection physique sera affichee ici des que le pilote radio Alpine sera raccorde.",22,982,w-44,muted);
+            label(ren,font,"Signal brut sysfs en lecture seule. Polarite non confirmee.",22,982,w-44,muted);
         } else {
             label(ren,font,"Reglages",22,130,w-44,white);
             card(ren,font,22,184,w-44,140,"VERSION","0.4.0","Interface SDL2 tactile");
