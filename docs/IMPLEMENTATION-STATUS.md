@@ -67,9 +67,11 @@ Implemented in 7Ktel:
 - Mapping tests and Alpine AArch64/native CI validation are included.
 
 Still in progress:
-- The full Sailfish oFono + direct Binder plugin runtime is being packaged
-  for Alpine aarch64. The build pins libglibutil, libgbinder,
-  libgbinder-radio, Sailfish oFono and `ofono-binder-plugin`.
+- The full Sailfish oFono + direct Binder plugin stack has built successfully
+  for Alpine aarch64, including upstream plugin unit tests. The build pins
+  libglibutil, libgbinder, libgbinder-radio, Sailfish oFono and
+  `ofono-binder-plugin`; the final artifact workflow also packages the HIDL
+  inventory utility and verifies the tarball checksum.
 - The plugin uses the Alpine sysfs power-state adapter in
   `packaging/ofono-binder/binder_system_alpine.c`.
 - A read-only `7ktel-binder-inventory` command and its `7ktel-binder-list`
