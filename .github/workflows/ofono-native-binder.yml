@@ -83,9 +83,9 @@ jobs:
           make SYSTEM=alpine release
           make SYSTEM=alpine test
           make SYSTEM=alpine install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
-          plugindir="$(pkg-config --variable=plugindir ofono)"
-          test -s "$GITHUB_WORKSPACE/direct-stage$plugindir/binderplugin.so"
-          readelf -h "$GITHUB_WORKSPACE/direct-stage$plugindir/binderplugin.so" | grep -q 'AArch64'
+          plugin="$GITHUB_WORKSPACE/direct-stage/usr/lib/ofono/plugins/binderplugin.so"
+          test -s "$plugin"
+          readelf -h "$plugin" | grep -q 'AArch64'
 
       - name: Install conservative A205W Binder configuration
         run: |
