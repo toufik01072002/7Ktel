@@ -1,6 +1,7 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -194,6 +195,27 @@ static void utf8_backspace(char *value)
     do { --n; } while (n > 0 && (((unsigned char)value[n] & 0xc0u) == 0x80u));
     value[n] = '\0';
 }
+static uint64_t counter_value(const char *value) {
+    char *end = NULL;
+    unsigned long long parsed;
+    if (!value || !value[0] || value[0] == '-') return 0;
+    parsed = strtoull(value, &end, 10);
+    return end && end != value && *end == '\\0' ? (uint64_t)parsed : 0;
+}
+static void format_size(uint64_t bytes, char *out, size_t cap) {
+    double value = (double)bytes;
+    const char *unit = "o";
+    if (value >= 1024.0) { value /= 1024.0; unit = "Ko"; }
+    if (value >= 1024.0) { value /= 1024.0; unit = "Mo"; }
+    if (value >= 1024.0) { value /= 1024.0; unit = "Go"; }
+    snprintf(out, cap, "%.1f %s", value, unit);
+}
+static void format_rate(double bytes_per_second, char *out, size_t cap) {
+    const char *unit = "o/s";
+    if (bytes_per_second >= 1024.0) { bytes_per_second /= 1024.0; unit = "Ko/s"; }
+    if (bytes_per_second >= 1024.0) { bytes_per_second /= 1024.0; unit = "Mo/s"; }
+    snprintf(out, cap, "%.1f %s", bytes_per_second, unit);
+}
 static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
                  const char *head,const char *value,const char *detail) {
     SDL_Color a={245,248,255,255}, b={160,176,198,255};
@@ -204,7 +226,10 @@ static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
 }
 int main(int argc,char **argv) {
     SDL_Window *win; SDL_Renderer *ren; TTF_Font *font; SDL_Event ev;
-    enum page current=HOME; int running=1,w=720,h=1560; Uint32 refresh=0;
+    enum page current=HOME; int running=1,w=720,h=1560; Uint32 refresh=0,net_sample=0;
+    uint64_t previous_rx=0,previous_tx=0;
+    char rx_total[32]="--",tx_total[32]="--",rx_rate[32]="0 o/s",tx_rate[32]="0 o/s";
+    char traffic_value[96]="RX -- / TX --",traffic_detail[96]="RX 0 o/s / TX 0 o/s";
     char dial_number[40]="";
     char sms_number[40]="", sms_body[321]="";
     int sms_field=0;
@@ -226,7 +251,7 @@ int main(int argc,char **argv) {
     char data_control[24]="unavailable",data_control_message[96]="";
     int data_backend_available=0;
     SDL_Color white={245,248,255,255},muted={160,176,198,255};
-    if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.4.0"); return 0; }
+    if(argc==2 && strcmp(argv[1],"--version")==0) { puts("7ktel-ui 0.5.0"); return 0; }
     if(argc!=1) { fprintf(stderr,"Usage: %s [--version]\n",argv[0]); return 2; }
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0) { fprintf(stderr,"%s\n",SDL_GetError()); return 1; }
     if(TTF_Init()!=0) { fprintf(stderr,"%s\n",TTF_GetError()); SDL_Quit(); return 1; }
@@ -252,7 +277,11 @@ int main(int argc,char **argv) {
     sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
                runtime_ipc,sizeof(runtime_ipc),sim_detect,sizeof(sim_detect));
-    refresh=SDL_GetTicks();
+    previous_rx=counter_value(rx); previous_tx=counter_value(tx);
+    format_size(previous_rx,rx_total,sizeof(rx_total));
+    format_size(previous_tx,tx_total,sizeof(tx_total));
+    net_sample=SDL_GetTicks();
+    refresh=net_sample;
     while(running) {
         while(SDL_PollEvent(&ev)) {
             int x=-1,y=-1;
@@ -361,6 +390,33 @@ int main(int argc,char **argv) {
                 memset(edit_password,0,sizeof(edit_password)); current=DATA; SDL_StopTextInput();
             } else if(y>=h-92 && x>=0 && current!=APN_EDIT) current=nav_pages[(x*4)/w];
         }
+        if(SDL_GetTicks()-net_sample>=1000) {
+            char next_ifname[16],next_state[32],next_carrier[16],next_rx[32],next_tx[32];
+            Uint32 now=SDL_GetTicks();
+            uint64_t current_rx,current_tx;
+            network(next_ifname,next_state,next_carrier,next_rx,next_tx);
+            current_rx=counter_value(next_rx); current_tx=counter_value(next_tx);
+            if(strcmp(next_ifname,ifname)!=0 || strcmp(next_ifname,"Aucune")==0) {
+                previous_rx=current_rx; previous_tx=current_tx;
+                snprintf(rx_rate,sizeof(rx_rate),"0 o/s");
+                snprintf(tx_rate,sizeof(tx_rate),"0 o/s");
+            } else if(now>net_sample) {
+                double seconds=(double)(now-net_sample)/1000.0;
+                format_rate(current_rx>=previous_rx?(double)(current_rx-previous_rx)/seconds:0.0,rx_rate,sizeof(rx_rate));
+                format_rate(current_tx>=previous_tx?(double)(current_tx-previous_tx)/seconds:0.0,tx_rate,sizeof(tx_rate));
+                previous_rx=current_rx; previous_tx=current_tx;
+            }
+            snprintf(ifname,sizeof(ifname),"%s",next_ifname);
+            snprintf(state,sizeof(state),"%s",next_state);
+            snprintf(carrier,sizeof(carrier),"%s",next_carrier);
+            snprintf(rx,sizeof(rx),"%s",next_rx);
+            snprintf(tx,sizeof(tx),"%s",next_tx);
+            format_size(current_rx,rx_total,sizeof(rx_total));
+            format_size(current_tx,tx_total,sizeof(tx_total));
+            snprintf(traffic_value,sizeof(traffic_value),"RX %s / TX %s",rx_total,tx_total);
+            snprintf(traffic_detail,sizeof(traffic_detail),"Debit RX %s  |  TX %s",rx_rate,tx_rate);
+            net_sample=now;
+        }
         if(SDL_GetTicks()-refresh>5000) {
             char response[KTEL_CLIENT_RESPONSE_MAX];
             int rc=ktel_client_request(NULL,"status",response,sizeof(response));
@@ -369,7 +425,6 @@ int main(int argc,char **argv) {
             else if(strstr(response,"\"hardware_access\":false"))
                 snprintf(daemon_text,sizeof(daemon_text),"API active - modem materiel non integre");
             else snprintf(daemon_text,sizeof(daemon_text),"Reponse du service recue");
-            network(ifname,state,carrier,rx,tx);
             apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
             data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
             radio_status(radio_registration,sizeof(radio_registration),radio_technology,sizeof(radio_technology),radio_plmn,sizeof(radio_plmn),radio_source,sizeof(radio_source));
@@ -430,7 +485,7 @@ int main(int argc,char **argv) {
             card(ren,font,22,336,w-44,142,"INTERFACE RESEAU",ifname,state);
             label(ren,font,"Reseau:",22,480,130,muted); label(ren,font,registration,160,480,w-182,white);
             label(ren,font,"Technologie:",22,520,130,muted); label(ren,font,technology,160,520,w-182,white);
-            card(ren,font,22,560,w-44,142,"RX / TX (octets)",rx,tx);
+            card(ren,font,22,560,w-44,142,"TRAFIC RESEAU CUMULE",traffic_value,traffic_detail);
             card(ren,font,22,720,w-44,142,"PROFIL APN",apn,apn_state);
             label(ren,font,"Authentification:",22,880,210,muted);
             label(ren,font,apn_auth,240,880,w-262,white);
