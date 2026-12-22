@@ -9,6 +9,7 @@
 #include "7ktel/sim_ui.h"
 
 enum page { HOME, PHONE, SMS, DATA, SIM, SETTINGS, APN_EDIT };
+static const enum page nav_pages[4] = { HOME, DATA, SIM, SETTINGS };
 static const char *fonts[] = {
     "/usr/share/fonts/ttf-dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/dejavu/DejaVuSans.ttf",
@@ -277,8 +278,8 @@ int main(int argc,char **argv) {
                 else if(current==SMS) { current=HOME; SDL_StopTextInput(); }
                 else running=0;
             }
-            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT && current!=APN_EDIT) current=(enum page)((current+1)%6);
-            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) current=(enum page)((current+5)%6);
+            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT && current!=APN_EDIT) { int i; for(i=0;i<4;i++) if(nav_pages[i]==current) break; current=nav_pages[(i+1)%4]; }
+            else if(ev.type==SDLK_LEFT && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) { int i; for(i=0;i<4;i++) if(nav_pages[i]==current) break; current=nav_pages[(i+3)%4]; }
             if(current==DATA && y>=1080 && y<1160) {
                 if (!data_backend_available ||
                     (strcmp(data_control,"enabled") != 0 &&
@@ -343,7 +344,7 @@ int main(int argc,char **argv) {
                 ktel_apn_profile_clear_secrets(&p);
             } else if(current==APN_EDIT && y>=1170 && y<1250) {
                 memset(edit_password,0,sizeof(edit_password)); current=DATA; SDL_StopTextInput();
-            } else if(y>=h-92 && x>=0 && current!=APN_EDIT) current=(enum page)((x*6)/w);
+            } else if(y>=h-92 && x>=0 && current!=APN_EDIT) current=nav_pages[(x*4)/w];
         }
         if(SDL_GetTicks()-refresh>5000) {
             char response[KTEL_CLIENT_RESPONSE_MAX];
@@ -371,10 +372,10 @@ int main(int argc,char **argv) {
         rect(ren,w-22,24,10,10,daemon_ok?65:205,daemon_ok?190:85,daemon_ok?125:85);
         if(current==HOME) {
             label(ren,font,"Vue generale",22,130,w-44,white);
-            card(ren,font,22,176,(w-58)/2,148,"MODEM","Non integre","Materiel non connecte");
-            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",ktel_sim_ui_label(sim_state),strcmp(sim_hardware,"true")==0?"Lecture SIM authentifiee":"Signal SIM brut : sysfs");
-            card(ren,font,22,340,(w-58)/2,148,"RESEAU","Non confirme","Enregistrement non disponible");
-            card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"DONNEES 4G","Inactive","Aucune session confirmee");
+            card(ren,font,22,176,(w-58)/2,148,"SERVICE 7KTEL",daemon_ok?"Disponible":"Indisponible",daemon_ok?"API locale repond":"Socket daemon inaccessible");
+            card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",sim_detect[0]=='1'?"Detectee":"Signal inconnu", "Lecture sysfs brute - polarite a confirmer");
+            card(ren,font,22,340,(w-58)/2,148,"INTERFACE MOBILE",ifname,state);
+            card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"PORTEUSE",carrier,"Valeur sysfs carrier");
             card(ren,font,22,510,w-44,150,"RESEAU RADIO",radio_registration,radio_detail);
             label(ren,font,"Signal : non disponible",40,642,w-80,muted);
             rect(ren,22,690,w-44,100,35,48,67);
@@ -483,9 +484,9 @@ int main(int argc,char **argv) {
             card(ren,font,22,340,w-44,140,"ENTREES","Tactile + clavier","Fleches gauche/droite, Echap");
         }
         rect(ren,0,h-92,w,92,18,28,43);
-        { const char *tabs[6]={"Accueil","Tel.","SMS","Donnees","SIM","Reglages"}; int i;
-          for(i=0;i<6;i++) label(ren,font,tabs[i],i*w/6+4,h-58,w/6-8, 
-            current==i?(SDL_Color){105,190,255,255}:muted); }
+        { const char *tabs[4]={"Accueil","Reseau","SIM","Reglages"}; int i;
+          for(i=0;i<4;i++) label(ren,font,tabs[i],i*w/4+4,h-58,w/4-8,
+            current==nav_pages[i]?(SDL_Color){105,190,255,255}:muted); }
         SDL_RenderPresent(ren); SDL_Delay(30);
     }
     TTF_CloseFont(font); SDL_DestroyRenderer(ren); SDL_DestroyWindow(win);
