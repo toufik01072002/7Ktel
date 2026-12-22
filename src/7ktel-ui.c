@@ -147,6 +147,22 @@ static void data_status(char *registration,size_t reg_cap,char *technology,size_
  json_field(response,"ipv6",ipv6,ipv6_cap,"--");
 }
 
+static void radio_status(char *registration,size_t reg_cap,char *technology,size_t rat_cap,char *plmn,size_t plmn_cap,char *source,size_t source_cap) {
+    char response[KTEL_CLIENT_RESPONSE_MAX];
+    if (ktel_client_request(NULL,"radio-status",response,sizeof(response)) != 0) {
+        snprintf(registration,reg_cap,"Indisponible");
+        snprintf(technology,rat_cap,"Inconnue");
+        snprintf(plmn,plmn_cap,"--");
+        snprintf(source,source_cap,"Service indisponible");
+        return;
+    }
+    json_field(response,"registration",registration,reg_cap,"unknown");
+    json_field(response,"technology",technology,rat_cap,"unknown");
+    json_field(response,"plmn",plmn,plmn_cap,"--");
+    json_field(response,"radio_source",source,source_cap,"unavailable");
+    if (strcmp(plmn,"null") == 0) snprintf(plmn,plmn_cap,"--");
+}
+
 static int data_control_status(char *state,size_t state_cap) {
     char response[KTEL_CLIENT_RESPONSE_MAX], available[8];
     if (ktel_client_request(NULL,"data-control-status",response,sizeof(response)) != 0) {
@@ -186,6 +202,8 @@ int main(int argc,char **argv) {
     char ifname[16],state[32],carrier[16],rx[32],tx[32];
     char apn_state[40]="Etat APN inconnu",apn[104]="--",apn_auth[20]="--";
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
+    char radio_registration[32]="Inconnu",radio_technology[20]="Inconnue";
+    char radio_plmn[16]="--",radio_source[24]="unavailable";
     char sim_state[32]="unknown",sim_source[32]="offline",sim_hardware[8]="false";
     char sim_detect[16]="unknown";
     char runtime_binder[24]="--/3",runtime_ipc[24]="--/2";
@@ -291,6 +309,7 @@ int main(int argc,char **argv) {
             network(ifname,state,carrier,rx,tx);
             apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
             data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
+            radio_status(radio_registration,sizeof(radio_registration),radio_technology,sizeof(radio_technology),radio_plmn,sizeof(radio_plmn),radio_source,sizeof(radio_source));
             data_backend_available=data_control_status(data_control,sizeof(data_control));
             sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                         sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
@@ -308,9 +327,12 @@ int main(int argc,char **argv) {
             card(ren,font,36+(w-58)/2,176,(w-58)/2,148,"CARTE SIM",ktel_sim_ui_label(sim_state),strcmp(sim_hardware,"true")==0?"Lecture SIM authentifiee":"Signal SIM brut : sysfs");
             card(ren,font,22,340,(w-58)/2,148,"RESEAU","Non confirme","Enregistrement non disponible");
             card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"DONNEES 4G","Inactive","Aucune session confirmee");
-            rect(ren,22,510,w-44,100,35,48,67);
-            label(ren,font,daemon_text,40,530,w-80,muted);
-            label(ren,font,"Aucune valeur radio ou SIM n'est simulee.",40,568,w-80,muted);
+            card(ren,font,22,510,w-44,150,"RADIO",radio_registration,radio_technology);
+            label(ren,font,"PLMN :",40,632,100,muted);
+            label(ren,font,radio_plmn,145,632,w-180,white);
+            rect(ren,22,690,w-44,100,35,48,67);
+            label(ren,font,daemon_text,40,710,w-80,muted);
+            label(ren,font,"Source radio : SIPC FMT en attente de trames",40,748,w-80,muted);
         } else if(current==DATA) {
             label(ren,font,"Gestion des donnees mobiles",22,130,w-44,white);
             card(ren,font,22,178,w-44,142,"SESSION MOBILE",session_state,"Etat fourni par le service 7Ktel");
