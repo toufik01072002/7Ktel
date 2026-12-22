@@ -2,6 +2,7 @@
 #define SEVENKTEL_OFONO_BACKEND_H
 
 #include "7ktel/sim.h"
+#include "7ktel/data_state.h"
 
 struct ktel_sim_service;
 struct ktel_radio_snapshot;
