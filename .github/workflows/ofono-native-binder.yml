@@ -92,6 +92,7 @@ jobs:
           set -eu
           mkdir -p direct-stage/etc/ofono
           install -m 0644 packaging/ofono-binder/binder.conf direct-stage/etc/ofono/binder.conf
+          install -m 0755 packaging/ofono-binder/7ktel-binder-inventory direct-stage/usr/bin/7ktel-binder-inventory
 
       - name: Record build manifest
         run: |
