@@ -27,7 +27,7 @@ jobs:
             fi
           done
           sudo apt-get update
-          sudo apt-get install -y pkg-config libsdl2-dev libsdl2-ttf-dev
+          sudo apt-get install -y pkg-config libdbus-1-dev libsdl2-dev libsdl2-ttf-dev
       - uses: actions/checkout@v4
       - name: Build and run complete test suite
         run: make clean check all
@@ -40,4 +40,4 @@ jobs:
         uses: docker://alpine:3.24
         with:
           entrypoint: /bin/sh
-          args: -c "apk add --no-cache build-base python3 pkgconf sdl2-dev sdl2_ttf-dev && make clean check all"
+          args: -c "apk add --no-cache build-base python3 pkgconf dbus-dev sdl2-dev sdl2_ttf-dev && make clean check all"
