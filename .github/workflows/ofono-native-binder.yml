@@ -27,6 +27,15 @@ jobs:
             glib-dev dbus-dev dbus-glib-dev \
             libgbinder-dev libglibutil-dev
 
+      - name: Build matching libglibutil headers and library
+        run: |
+          set -eu
+          git clone https://github.com/sailfishos/libglibutil.git /tmp/libglibutil
+          git -C /tmp/libglibutil checkout 200226596c201bb9e8a768284137c3ed33e2303f
+          cd /tmp/libglibutil
+          make release pkgconfig
+          make install-dev
+
       - name: Build compatible libgbinder
         run: |
           set -eu
