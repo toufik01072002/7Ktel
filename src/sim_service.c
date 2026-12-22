@@ -84,6 +84,30 @@ const struct ktel_sim_identity *ktel_sim_service_identity(
     return service ? &service->identity : NULL;
 }
 
+int ktel_sim_service_apply_physical_detect(struct ktel_sim_service *service,
+                                                    int value)
+{
+    enum ktel_sim_status status;
+    int rc;
+
+    if (!service || !service->events || (value != 0 && value != 1))
+        return -EINVAL;
+
+    /* On the SM-A205W, the user's live observation confirmed value 1
+     * while the SIM was physically inserted. Presence is not readiness:
+     * the card remains NOT_READY until a real SIM application backend exists.
+     */
+    status = value == 1 ? KTEL_SIM_NOT_READY : KTEL_SIM_ABSENT;
+    rc = ktel_sim_state_set_evented(&service->state, status, service->events);
+    if (rc != 0)
+        return rc;
+    rc = ktel_sim_identity_clear_evented(&service->identity, service->events);
+    if (rc != 0)
+        return rc;
+    service->source = KTEL_SIM_SOURCE_SYSFS;
+    return 0;
+}
+
 void ktel_sim_service_backend_unavailable(struct ktel_sim_service *service)
 {
     if (!service || !service->events)
@@ -158,6 +182,8 @@ const char *ktel_sim_service_source(const struct ktel_sim_service *service)
         return "local_control";
     case KTEL_SIM_SOURCE_BACKEND:
         return "backend";
+    case KTEL_SIM_SOURCE_SYSFS:
+        return "sysfs";
     default:
         return "unavailable";
     }
