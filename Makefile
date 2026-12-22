@@ -34,6 +34,7 @@ DATA_CONTROL_MACHINE_TEST = build/test-data-control-machine
 SIM_UI_TEST = build/test-sim-ui
 RADIO_RUNTIME_TEST = build/test-radio-runtime-probe
 RADIO_SIPC_TEST = build/test-radio-sipc
+RADIO_PIPELINE_TEST = build/test-radio-pipeline
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -157,7 +158,11 @@ $(RADIO_SIPC_TEST): tests/test_radio_sipc.c src/radio_sipc.c include/7ktel/radio
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_radio_sipc.c src/radio_sipc.c -o $@
 
-check: all $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A205W_DATA_PROTOCOL_TEST) $(DATA_CONTROL_MACHINE_TEST) $(SIM_UI_TEST) $(RADIO_RUNTIME_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(SIM_SYSFS_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST) $(RADIO_SIPC_TEST)
+$(RADIO_PIPELINE_TEST): tests/test_radio_pipeline.c src/radio_sipc.c src/sipc5_rx.c src/sipc5.c src/router.c src/dispatch.c src/sipc5_encode.c include/7ktel/radio_sipc.h include/7ktel/sipc5_rx.h include/7ktel/sipc5.h include/7ktel/router.h include/7ktel/dispatch.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_radio_pipeline.c src/radio_sipc.c src/sipc5_rx.c src/sipc5.c src/router.c src/dispatch.c src/sipc5_encode.c -o $@
+
+check: all $(RADIO_PIPELINE_TEST) $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A205W_DATA_PROTOCOL_TEST) $(DATA_CONTROL_MACHINE_TEST) $(SIM_UI_TEST) $(RADIO_RUNTIME_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(SIM_SYSFS_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST) $(RADIO_SIPC_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(SIPC5_RX_TEST)
@@ -183,6 +188,7 @@ check: all $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A2
 	./$(SIM_UI_TEST)
 	./$(RADIO_RUNTIME_TEST)
 	./$(RADIO_SIPC_TEST)
+	./$(RADIO_PIPELINE_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
 install: all
