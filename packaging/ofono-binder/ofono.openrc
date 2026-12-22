@@ -29,4 +29,17 @@ start_pre() {
         eerror "Missing /etc/ofono/binder.conf"
         return 1
     fi
+    if ! pidof hwservicemanager >/dev/null 2>&1; then
+        eerror "Android hwservicemanager is not running; HIDL radio is unavailable"
+        return 1
+    fi
+    if [ ! -x /usr/bin/7ktel-binder-list ]; then
+        eerror "Missing read-only Binder service inventory utility"
+        return 1
+    fi
+    if ! /usr/bin/7ktel-binder-list /dev/hwbinder 2>&1 |
+         grep -q 'android.hardware.radio@'; then
+        eerror "No Android Radio HIDL service is registered on /dev/hwbinder"
+        return 1
+    fi
 }
