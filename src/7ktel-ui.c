@@ -303,7 +303,7 @@ int main(int argc,char **argv) {
     apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
     data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
     radio_status(radio_registration,sizeof(radio_registration),radio_technology,sizeof(radio_technology),radio_plmn,sizeof(radio_plmn),radio_source,sizeof(radio_source),radio_operator,sizeof(radio_operator),radio_signal,sizeof(radio_signal));
-    snprintf(radio_detail,sizeof(radio_detail),"Operateur : %s - RAT : %s - Signal : %s - PLMN : %s",radio_operator,radio_technology,radio_signal,radio_plmn);
+    snprintf(radio_detail,sizeof(radio_detail),"Operateur : %.20s - RAT : %s - PLMN : %s",radio_operator,radio_technology,radio_plmn);
     if (strcmp(radio_signal,"--") != 0)
         snprintf(radio_signal_detail,sizeof(radio_signal_detail),"Signal : %s%%",radio_signal);
     snprintf(radio_source_detail,sizeof(radio_source_detail),"Source radio : %s",radio_source);
