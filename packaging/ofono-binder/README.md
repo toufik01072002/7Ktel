@@ -70,7 +70,10 @@ service discovery and validation before enabling the service.
 
 ## A205W runtime gates
 
-1. Verify Binder and HwBinder support in the running Eureka kernel.
+1. Verify Binder and HwBinder support in the running Eureka kernel. The
+   current `Eureka-Kernel/R24U` A20 defconfig has
+   `CONFIG_ANDROID_BINDER_IPC=y` and `CONFIG_ANDROID_BINDERFS=y`;
+   runtime device nodes and binderfs contexts still need to be checked.
 2. Read-only enumerate the actual HIDL radio service instance and permissions.
 3. Build/install the matching Sailfish oFono runtime and this plugin as one
    ABI-matched set; do not mix an unverified stock oFono daemon with a fork-only
