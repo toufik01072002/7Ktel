@@ -18,6 +18,8 @@ jobs:
     container:
       image: alpine:3.24
     steps:
+      - uses: actions/checkout@v4
+
       - name: Install Alpine build dependencies
         run: |
           apk add --no-cache \
