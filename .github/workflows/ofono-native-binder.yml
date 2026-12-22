@@ -78,9 +78,6 @@ jobs:
             install -m 0644 /src/packaging/ofono-binder/binder.conf /src/direct-stage/etc/ofono/binder.conf
             install -m 0755 /src/packaging/ofono-binder/ofono.openrc /src/direct-stage/etc/init.d/ofono
             install -m 0755 /src/packaging/ofono-binder/7ktel-binder-inventory /src/direct-stage/usr/bin/7ktel-binder-inventory
-            cc -O2 -Wall -Wextra $(pkg-config --cflags libgbinder) /src/packaging/ofono-binder/7ktel-binder-list.c -o /src/direct-stage/usr/bin/7ktel-binder-list $(pkg-config --libs libgbinder)
-            readelf -h /src/direct-stage/usr/bin/7ktel-binder-list | grep -q AArch64
-            install -m 0755 /src/packaging/ofono-binder/7ktel-binder-inventory /src/direct-stage/usr/bin/7ktel-binder-inventory
             test -x /src/direct-stage/usr/bin/7ktel-binder-inventory
             test -x /src/direct-stage/usr/bin/7ktel-binder-list
             test -x /src/direct-stage/etc/init.d/ofono
