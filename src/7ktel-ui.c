@@ -94,6 +94,23 @@ static void json_field(const char *json,const char *key,char *out,size_t cap,con
     if (p[n]!='"') { snprintf(out,cap,"%s",fallback); return; }
     out[n]='\0';
 }
+static void json_value_field(const char *json,const char *key,char *out,size_t cap,const char *fallback) {
+    char marker[64]; const char *p; size_t n=0;
+    if (!json || !key || !out || cap<2) return;
+    snprintf(marker,sizeof(marker),"\"%s\":",key);
+    p=strstr(json,marker);
+    if (!p) { snprintf(out,cap,"%s",fallback); return; }
+    p+=strlen(marker);
+    while (*p==' ' || *p=='\t') ++p;
+    if (*p=='"') ++p;
+    while (p[n] && p[n]!='"' && p[n]!=',' && p[n]!='}' && n+1<cap) {
+        out[n]=p[n];
+        ++n;
+    }
+    out[n]='\0';
+    if (!n) snprintf(out,cap,"%s",fallback);
+}
+
 static void sim_status(char *status,size_t status_cap,char *source,size_t source_cap,char *hardware,size_t hardware_cap,
                        char *binder,size_t binder_cap,char *ipc,size_t ipc_cap,char *detect,size_t detect_cap) {
     char response[KTEL_CLIENT_RESPONSE_MAX];
@@ -149,20 +166,26 @@ static void data_status(char *registration,size_t reg_cap,char *technology,size_
  json_field(response,"ipv6",ipv6,ipv6_cap,"--");
 }
 
-static void radio_status(char *registration,size_t reg_cap,char *technology,size_t rat_cap,char *plmn,size_t plmn_cap,char *source,size_t source_cap) {
+static void radio_status(char *registration,size_t reg_cap,char *technology,size_t rat_cap,char *plmn,size_t plmn_cap,char *source,size_t source_cap,char *operator_name,size_t operator_cap,char *signal,size_t signal_cap) {
     char response[KTEL_CLIENT_RESPONSE_MAX];
     if (ktel_client_request(NULL,"radio-status",response,sizeof(response)) != 0) {
         snprintf(registration,reg_cap,"Indisponible");
         snprintf(technology,rat_cap,"Inconnue");
         snprintf(plmn,plmn_cap,"--");
         snprintf(source,source_cap,"Service indisponible");
+        snprintf(operator_name,operator_cap,"--");
+        snprintf(signal,signal_cap,"--");
         return;
     }
     json_field(response,"registration",registration,reg_cap,"unknown");
     json_field(response,"technology",technology,rat_cap,"unknown");
     json_field(response,"plmn",plmn,plmn_cap,"--");
     json_field(response,"radio_source",source,source_cap,"unavailable");
+    json_field(response,"operator_name",operator_name,operator_cap,"--");
+    json_value_field(response,"signal_percent",signal,signal_cap,"--");
     if (strcmp(plmn,"null") == 0) snprintf(plmn,plmn_cap,"--");
+    if (strcmp(operator_name,"null") == 0) snprintf(operator_name,operator_cap,"--");
+    if (strcmp(signal,"null") == 0) snprintf(signal,signal_cap,"--");
 }
 
 static int data_control_status(char *state,size_t state_cap) {
@@ -242,7 +265,10 @@ int main(int argc,char **argv) {
     char registration[32]="Inconnu",technology[20]="Inconnue",session_state[24]="Inconnue";
     char radio_registration[32]="Inconnu",radio_technology[20]="Inconnue";
     char radio_plmn[16]="--",radio_source[24]="unavailable";
-    char radio_detail[96]="RAT inconnue - PLMN indisponible";
+    char radio_operator[64]="--",radio_signal[16]="--";
+    char radio_detail[256]="RAT inconnue - PLMN indisponible";
+    char radio_signal_detail[64]="Signal : non disponible";
+    char radio_source_detail[80]="Source radio : indisponible";
     char sim_state[32]="unknown",sim_source[32]="offline",sim_hardware[8]="false";
     char sim_detect[16]="unknown";
     char runtime_binder[24]="--/3",runtime_ipc[24]="--/2";
@@ -272,7 +298,7 @@ int main(int argc,char **argv) {
     }
     apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
     data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
-    radio_status(radio_registration,sizeof(radio_registration),radio_technology,sizeof(radio_technology),radio_plmn,sizeof(radio_plmn),radio_source,sizeof(radio_source));
+    radio_status(radio_registration,sizeof(radio_registration),radio_technology,sizeof(radio_technology),radio_plmn,sizeof(radio_plmn),radio_source,sizeof(radio_source),radio_operator,sizeof(radio_operator),radio_signal,sizeof(radio_signal));
     data_backend_available=data_control_status(data_control,sizeof(data_control));
     sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
@@ -429,8 +455,13 @@ int main(int argc,char **argv) {
             else snprintf(daemon_text,sizeof(daemon_text),"Reponse du service recue");
             apn_status(apn_state,sizeof(apn_state),apn,sizeof(apn),apn_auth,sizeof(apn_auth));
             data_status(registration,sizeof(registration),technology,sizeof(technology),session_state,sizeof(session_state),ipv4,sizeof(ipv4),ipv6,sizeof(ipv6));
-            radio_status(radio_registration,sizeof(radio_registration),radio_technology,sizeof(radio_technology),radio_plmn,sizeof(radio_plmn),radio_source,sizeof(radio_source));
-            snprintf(radio_detail,sizeof(radio_detail),"RAT : %s - PLMN : %s",radio_technology,radio_plmn);
+            radio_status(radio_registration,sizeof(radio_registration),radio_technology,sizeof(radio_technology),radio_plmn,sizeof(radio_plmn),radio_source,sizeof(radio_source),radio_operator,sizeof(radio_operator),radio_signal,sizeof(radio_signal));
+            snprintf(radio_detail,sizeof(radio_detail),"Operateur : %s - RAT : %s - Signal : %s - PLMN : %s",radio_operator,radio_technology,radio_signal,radio_plmn);
+            if (strcmp(radio_signal,"--") != 0)
+                snprintf(radio_signal_detail,sizeof(radio_signal_detail),"Signal : %s%%",radio_signal);
+            else
+                snprintf(radio_signal_detail,sizeof(radio_signal_detail),"Signal : non disponible");
+            snprintf(radio_source_detail,sizeof(radio_source_detail),"Source radio : %s",radio_source);
             data_backend_available=data_control_status(data_control,sizeof(data_control));
             sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                         sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
@@ -449,10 +480,10 @@ int main(int argc,char **argv) {
             card(ren,font,22,340,(w-58)/2,148,"INTERFACE MOBILE",ifname,state);
             card(ren,font,36+(w-58)/2,340,(w-58)/2,148,"PORTEUSE",carrier,"Valeur sysfs carrier");
             card(ren,font,22,510,w-44,150,"RESEAU RADIO",radio_registration,radio_detail);
-            label(ren,font,"Signal : non disponible",40,642,w-80,muted);
+            label(ren,font,radio_signal_detail,40,642,w-80,muted);
             rect(ren,22,690,w-44,100,35,48,67);
             label(ren,font,daemon_text,40,710,w-80,muted);
-            label(ren,font,"Source radio : SIPC FMT en attente de trames",40,748,w-80,muted);
+            label(ren,font,radio_source_detail,40,748,w-80,muted);
         } else if(current==PHONE) {
             label(ren,font,"Telephone",22,130,w-44,white);
             rect(ren,22,180,w-44,112,27,43,64);
