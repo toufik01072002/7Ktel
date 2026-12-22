@@ -42,6 +42,7 @@ jobs:
           git clone https://github.com/sailfishos/ofono.git /tmp/ofono-sailfish
           git -C /tmp/ofono-sailfish checkout 4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7
           cd /tmp/ofono-sailfish/ofono
+          patch -p1 < "$GITHUB_WORKSPACE/packaging/ofono-binder/patches/0001-ofono-musl-libgen.patch"
           ./bootstrap
           ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-rilmodem --disable-isimodem --disable-qmimodem --disable-atmodem --disable-phonesim --disable-udev --disable-bluetooth --disable-sailfish-bt --disable-sailfish-provision --disable-sailfish-pushforwarder --disable-sailfish-access --disable-sailfish-debuglog --disable-provision --disable-tools --disable-test
           make -j2
