@@ -200,7 +200,7 @@ static uint64_t counter_value(const char *value) {
     unsigned long long parsed;
     if (!value || !value[0] || value[0] == '-') return 0;
     parsed = strtoull(value, &end, 10);
-    return end && end != value && *end == '\\0' ? (uint64_t)parsed : 0;
+    return end && end != value && *end == '\0' ? (uint64_t)parsed : 0;
 }
 static void format_size(uint64_t bytes, char *out, size_t cap) {
     double value = (double)bytes;
