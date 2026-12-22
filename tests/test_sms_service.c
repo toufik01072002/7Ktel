@@ -29,7 +29,7 @@ int main(void)
     assert(ktel_sms_service_prepare("+213555123456", "Test", pdu,
                                     sizeof(pdu), &octets) == 0);
     assert(octets > 0);
-    assert(strstr(pdu, "0C91213555214365") != NULL);
+    assert(strstr(pdu, "0C91125355214365") != NULL);
 
     /* No injected transport: fail closed, without attempting hardware I/O. */
     assert(ktel_sms_service_send(&service, "+213555123456", "Test",
