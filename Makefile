@@ -36,6 +36,7 @@ RADIO_RUNTIME_TEST = build/test-radio-runtime-probe
 RADIO_SIPC_TEST = build/test-radio-sipc
 RADIO_PIPELINE_TEST = build/test-radio-pipeline
 SMS_PDU_TEST = build/test-sms-pdu
+SMS_SERVICE_TEST = build/test-sms-service
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -167,7 +168,11 @@ $(SMS_PDU_TEST): tests/test_sms_pdu.c src/sms_pdu.c include/7ktel/sms_pdu.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_sms_pdu.c src/sms_pdu.c -o $@
 
-check: all $(RADIO_PIPELINE_TEST) $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A205W_DATA_PROTOCOL_TEST) $(DATA_CONTROL_MACHINE_TEST) $(SIM_UI_TEST) $(RADIO_RUNTIME_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(SIM_SYSFS_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST) $(RADIO_SIPC_TEST) $(SMS_PDU_TEST)
+$(SMS_SERVICE_TEST): tests/test_sms_service.c src/sms_service.c src/sms_pdu.c include/7ktel/sms_service.h include/7ktel/sms_pdu.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_sms_service.c src/sms_service.c src/sms_pdu.c -o $@
+
+check: all $(SMS_SERVICE_TEST) $(RADIO_PIPELINE_TEST) $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A205W_DATA_PROTOCOL_TEST) $(DATA_CONTROL_MACHINE_TEST) $(SIM_UI_TEST) $(RADIO_RUNTIME_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(SIM_SYSFS_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST) $(RADIO_SIPC_TEST) $(SMS_PDU_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(SIPC5_RX_TEST)
@@ -194,6 +199,7 @@ check: all $(RADIO_PIPELINE_TEST) $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DAT
 	./$(RADIO_RUNTIME_TEST)
 	./$(RADIO_SIPC_TEST)
 	./$(SMS_PDU_TEST)
+	./$(SMS_SERVICE_TEST)
 	./$(RADIO_PIPELINE_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
