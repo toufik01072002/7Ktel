@@ -37,6 +37,9 @@ RADIO_SIPC_TEST = build/test-radio-sipc
 RADIO_PIPELINE_TEST = build/test-radio-pipeline
 SMS_PDU_TEST = build/test-sms-pdu
 SMS_SERVICE_TEST = build/test-sms-service
+OFONO_BACKEND_TEST = build/test-ofono-backend
+DBUS_CFLAGS = $(shell pkg-config --cflags dbus-1)
+DBUS_LIBS = $(shell pkg-config --libs dbus-1)
 CLIENT_LIB = build/lib7ktel-client.a
 
 .PHONY: all check install clean
@@ -46,9 +49,9 @@ $(TARGET): src/7ktel.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $< -o $@
 
-$(MODEMD): src/7ktel-modemd.c src/radio_sipc.c src/radio_runtime_probe.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/sim_sysfs_backend.c src/event.c src/apn.c src/apn_store.c src/data_state.c src/net_collector.c src/data_controller.c src/data_backend.c include/7ktel/net_collector.h include/7ktel/data_state.h include/7ktel/radio_sipc.h include/7ktel/data_controller.h include/7ktel/data_backend.h include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h include/7ktel/sim_service.h include/7ktel/sim_sysfs_backend.h include/7ktel/apn.h include/7ktel/apn_store.h
+$(MODEMD): src/7ktel-modemd.c src/radio_sipc.c src/radio_runtime_probe.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/sim_sysfs_backend.c src/event.c src/apn.c src/apn_store.c src/data_state.c src/net_collector.c src/data_controller.c src/data_backend.c src/ofono_backend.c include/7ktel/ofono_backend.h include/7ktel/net_collector.h include/7ktel/data_state.h include/7ktel/radio_sipc.h include/7ktel/data_controller.h include/7ktel/data_backend.h include/7ktel/event.h include/7ktel/router.h include/7ktel/dispatch.h include/7ktel/sim.h include/7ktel/sim_service.h include/7ktel/sim_sysfs_backend.h include/7ktel/apn.h include/7ktel/apn_store.h
 	mkdir -p build
-	$(CC) $(CFLAGS) src/7ktel-modemd.c src/radio_sipc.c src/radio_runtime_probe.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/sim_sysfs_backend.c src/event.c src/apn.c src/apn_store.c src/data_state.c src/net_collector.c src/data_controller.c src/data_backend.c -o $@
+	$(CC) $(CFLAGS) $(DBUS_CFLAGS) src/7ktel-modemd.c src/radio_sipc.c src/radio_runtime_probe.c src/router.c src/dispatch.c src/sim.c src/sim_service.c src/sim_sysfs_backend.c src/event.c src/apn.c src/apn_store.c src/data_state.c src/net_collector.c src/data_controller.c src/data_backend.c src/ofono_backend.c -o $@ $(DBUS_LIBS)
 
 $(CTL): src/7ktelctl.c src/client.c src/apn.c include/7ktel/client.h include/7ktel/apn.h
 	mkdir -p build
@@ -168,11 +171,15 @@ $(SMS_PDU_TEST): tests/test_sms_pdu.c src/sms_pdu.c include/7ktel/sms_pdu.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_sms_pdu.c src/sms_pdu.c -o $@
 
+$(OFONO_BACKEND_TEST): tests/test_ofono_backend.c src/ofono_backend.c src/sim_service.c src/sim.c src/event.c include/7ktel/ofono_backend.h include/7ktel/sim_service.h
+	mkdir -p build
+	$(CC) $(CFLAGS) $(DBUS_CFLAGS) tests/test_ofono_backend.c src/ofono_backend.c src/sim_service.c src/sim.c src/event.c -o $@ $(DBUS_LIBS)
+
 $(SMS_SERVICE_TEST): tests/test_sms_service.c src/sms_service.c src/sms_pdu.c include/7ktel/sms_service.h include/7ktel/sms_pdu.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_sms_service.c src/sms_service.c src/sms_pdu.c -o $@
 
-check: all $(SMS_SERVICE_TEST) $(RADIO_PIPELINE_TEST) $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A205W_DATA_PROTOCOL_TEST) $(DATA_CONTROL_MACHINE_TEST) $(SIM_UI_TEST) $(RADIO_RUNTIME_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(SIM_SYSFS_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST) $(RADIO_SIPC_TEST) $(SMS_PDU_TEST)
+check: all $(SMS_SERVICE_TEST) $(RADIO_PIPELINE_TEST) $(NET_COLLECTOR_TEST) $(DATA_STATE_TEST) $(DATA_CONTROLLER_TEST) $(A205W_DATA_PROTOCOL_TEST) $(DATA_CONTROL_MACHINE_TEST) $(SIM_UI_TEST) $(OFONO_BACKEND_TEST) $(RADIO_RUNTIME_TEST) $(TX_PUMP_TEST) $(RX_PUMP_TEST) $(SESSION_TEST) $(LINK_TEST) $(SIPC5_RX_TEST) $(SIPC5_TEST) $(ROUTER_TEST) $(DISPATCH_TEST) $(SIM_TEST) $(SIM_SERVICE_TEST) $(SIM_SYSFS_TEST) $(EVENT_TEST) $(CLIENT_TEST) $(TRANSPORT_TEST) $(APN_TEST) $(APN_STORE_TEST) $(RADIO_SIPC_TEST) $(SMS_PDU_TEST)
 	sh tests/smoke.sh ./$(TARGET)
 	./$(SIPC5_TEST)
 	./$(SIPC5_RX_TEST)
@@ -200,6 +207,7 @@ check: all $(SMS_SERVICE_TEST) $(RADIO_PIPELINE_TEST) $(NET_COLLECTOR_TEST) $(DA
 	./$(RADIO_SIPC_TEST)
 	./$(SMS_PDU_TEST)
 	./$(SMS_SERVICE_TEST)
+	./$(OFONO_BACKEND_TEST)
 	./$(RADIO_PIPELINE_TEST)
 	sh tests/test_modemd.sh ./$(MODEMD)
 
