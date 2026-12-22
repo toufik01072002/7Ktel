@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stddef.h>
+#include <stddef.h>
 #include "7ktel/ofono_backend.h"
 
 int main(void)
