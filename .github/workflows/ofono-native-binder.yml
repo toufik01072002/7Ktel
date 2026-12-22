@@ -109,6 +109,7 @@ jobs:
           radio_hal=Android Radio HIDL (firmware inventory: 1.4)
           build_test=passed-if-workflow-succeeds
           hardware_test=not-performed
+          initial_data_control=disabled_to_preserve_existing_rmnet0
           EOF
           tar -czf 7ktel-ofono-native-binder-aarch64.tar.gz -C direct-stage .
           sha256sum 7ktel-ofono-native-binder-aarch64.tar.gz
