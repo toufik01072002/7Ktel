@@ -177,7 +177,9 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
     char event_next[320];
     char apn_status[512];
     char data_status[640];
-    char radio_status[512];
+    char radio_status[768];
+    char operator_json[160];
+    char signal_json[16];
     const struct ktel_sim_state *sim = ktel_sim_service_state(sim_service);
     const struct ktel_sim_identity *identity = ktel_sim_service_identity(sim_service);
     const char *sim_source = ktel_sim_service_source(sim_service);
@@ -248,17 +250,29 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
         else send_error(fd, "internal_error");
     }
     else if (strcmp(request, "7KTEL/1 radio-status") == 0) {
+        if (radio_snapshot.operator_name_valid)
+            snprintf(operator_json, sizeof(operator_json), "\"%s\"",
+                     radio_snapshot.operator_name);
+        else
+            snprintf(operator_json, sizeof(operator_json), "null");
+        if (radio_snapshot.signal_valid)
+            snprintf(signal_json, sizeof(signal_json), "%u",
+                     radio_snapshot.signal_percent);
+        else
+            snprintf(signal_json, sizeof(signal_json), "null");
         int n = snprintf(radio_status, sizeof(radio_status),
-            "{\"api_version\":\"1\",\"registration\":\"%s\",\"technology\":\"%s\",\"plmn\":%s%s%s,\"operator_name\":null,\"signal_dbm\":null,\"registration_valid\":%s,\"technology_valid\":%s,\"plmn_valid\":%s,\"sequence\":%llu,\"radio_source\":\"%s\",\"hardware_access\":false}\n",
+            "{\"api_version\":\"1\",\"registration\":\"%s\",\"technology\":\"%s\",\"plmn\":%s%s%s,\"operator_name\":%s,\"signal_dbm\":null,\"signal_percent\":%s,\"registration_valid\":%s,\"technology_valid\":%s,\"plmn_valid\":%s,\"sequence\":%llu,\"radio_source\":\"%s\",\"hardware_access\":false}\n",
             radio_snapshot.registration_valid ? ktel_registration_name(radio_snapshot.registration) : "unknown",
             radio_snapshot.technology_valid ? ktel_radio_technology_name(radio_snapshot.technology) : "unknown",
             radio_snapshot.plmn_valid ? "\"" : "",
             radio_snapshot.plmn_valid ? radio_snapshot.plmn : "null",
             radio_snapshot.plmn_valid ? "\"" : "",
+            operator_json, signal_json,
             radio_snapshot.registration_valid ? "true" : "false",
             radio_snapshot.technology_valid ? "true" : "false",
             radio_snapshot.plmn_valid ? "true" : "false",
             (unsigned long long)radio_snapshot.sequence,
+            ofono_active ? "ofono-dbus" :
             (radio_snapshot.registration_valid || radio_snapshot.technology_valid || radio_snapshot.plmn_valid) ? "sipc_fmt" : "unavailable");
         if (n > 0 && (size_t)n < sizeof(radio_status)) response = radio_status;
         else send_error(fd, "internal_error");
@@ -270,8 +284,10 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             "\"session\":\"%s\",\"interface_state\":\"%s\",\"interface\":\"%s\","
             "\"rx_bytes\":%llu,\"tx_bytes\":%llu,\"ipv4\":\"%s\",\"ipv6\":\"%s\",\"sequence\":%llu,"
             "\"radio_source\":\"offline\",\"interface_source\":\"%s\",\"hardware_access\":false}\n",
-            ktel_registration_name(mobile_data.registration),
-            ktel_radio_technology_name(mobile_data.technology),
+            ktel_registration_name(radio_snapshot.registration_valid ?
+                radio_snapshot.registration : mobile_data.registration),
+            ktel_radio_technology_name(radio_snapshot.technology_valid ?
+                radio_snapshot.technology : mobile_data.technology),
             ktel_data_session_name(mobile_data.session),
             ktel_interface_state_name(mobile_data.interface_state),
             mobile_data.interface_name,
@@ -412,7 +428,7 @@ static void refresh_sim_backend(struct ktel_sim_service *sim_service)
     int sysfs_rc = ktel_sim_sysfs_read_detect(SIM_DETECT_PATH, &value);
 
     sim_detect_value = sysfs_rc == 0 ? value : -1;
-    if (ktel_ofono_backend_refresh(&ofono_backend, sim_service) == 0)
+    if (ktel_ofono_backend_refresh(&ofono_backend, sim_service, &radio_snapshot) == 0)
         return;
 
     if (sysfs_rc == 0)
