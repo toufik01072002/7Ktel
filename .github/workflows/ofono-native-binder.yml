@@ -27,6 +27,15 @@ jobs:
             glib-dev dbus-dev dbus-glib-dev \
             libgbinder-dev libglibutil-dev
 
+      - name: Build compatible libgbinder
+        run: |
+          set -eu
+          git clone https://github.com/mer-hybris/libgbinder.git /tmp/libgbinder
+          git -C /tmp/libgbinder checkout 2e7b22216ee1004f00421ea33c16dc63218f32e3
+          cd /tmp/libgbinder
+          make release pkgconfig
+          make install-dev
+
       - name: Build libgbinder-radio
         run: |
           set -eu
