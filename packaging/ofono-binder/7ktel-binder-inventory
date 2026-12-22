@@ -1,0 +1,46 @@
+#!/bin/sh
+# Read-only inventory for the A205W Android Binder/HIDL radio environment.
+# Does not open modem IPC nodes, start/stop services, or alter networking.
+set -u
+
+echo "===== 7Ktel Binder/HIDL read-only inventory ====="
+echo "Kernel binder nodes:"
+for node in /dev/binder /dev/hwbinder /dev/vndbinder; do
+    if [ -e "$node" ]; then
+        ls -l "$node"
+        [ -r "$node" ] && echo "  readable=yes" || echo "  readable=no"
+        [ -w "$node" ] && echo "  writable=yes" || echo "  writable=no"
+    else
+        echo "  missing: $node"
+    fi
+done
+
+echo
+echo "Binder filesystem:"
+for path in /dev/binderfs /sys/fs/binderfs; do
+    if [ -d "$path" ]; then
+        echo "  found: $path"
+        ls -la "$path" 2>/dev/null || true
+    else
+        echo "  missing: $path"
+    fi
+done
+
+echo
+echo "Radio service process ownership (observation only):"
+ps -ef 2>/dev/null | grep -E '[c]bd|[r]ild|[h]wservicemanager' || true
+
+echo
+echo "HIDL service inventory:"
+if command -v lshal >/dev/null 2>&1; then
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 5 lshal list 2>&1 | grep -iE 'radio|modem|sim' || echo "No matching HIDL radio service listed."
+    else
+        echo "lshal is present but timeout is unavailable; not invoking it."
+    fi
+else
+    echo "lshal unavailable; HIDL service enumeration not performed."
+fi
+
+echo
+echo "Result: inventory only. No radio service was started and no modem state was changed."
