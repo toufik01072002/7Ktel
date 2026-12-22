@@ -358,10 +358,12 @@ int main(int argc,char **argv) {
                 sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                            sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
                            runtime_ipc,sizeof(runtime_ipc),sim_detect,sizeof(sim_detect));
-                if(strcmp(sim_hardware,"true")==0)
+                if(strcmp(sim_source,"sysfs")==0)
+                    snprintf(sim_test_message,sizeof(sim_test_message),"Etat physique actualise : %s",ktel_sim_ui_label(sim_state));
+                else if(strcmp(sim_hardware,"true")==0)
                     snprintf(sim_test_message,sizeof(sim_test_message),"Lecture recue : %s",ktel_sim_ui_label(sim_state));
                 else
-                    snprintf(sim_test_message,sizeof(sim_test_message),"Signal ds_detect : %s (polarite a confirmer)",sim_detect);
+                    snprintf(sim_test_message,sizeof(sim_test_message),"Detection SIM indisponible : %s",sim_detect);
             } else if(current==DATA && y>=1200 && y<1280) {
                 current=APN_EDIT; edit_field=0; edit_message[0]='\0'; SDL_StartTextInput();
             } else if(current==APN_EDIT && y>=190 && y<710) {
@@ -543,11 +545,11 @@ int main(int argc,char **argv) {
             card(ren,font,22,620,w-44,126,"SIGNAL SYSFS",
                  sim_detect[0] == '1' ? "Valeur 1" :
                  (sim_detect[0] == '0' ? "Valeur 0" : "Indisponible"),
-                 "Lecture seule - polarite non confirmee");
+                 "A205W : 1 inseree, 0 absente");
             rect(ren,22,790,w-44,90,35,82,115);
             label(ren,font,"ACTUALISER L'ETAT DE LA CARTE SIM",42,818,w-84,white);
             label(ren,font,sim_test_message,22,910,w-44,muted);
-            label(ren,font,"Signal brut sysfs en lecture seule. Polarite non confirmee.",22,982,w-44,muted);
+            label(ren,font,"Detection physique A205W : 1 = inseree, 0 = absente.",22,982,w-44,muted);
         } else {
             label(ren,font,"Reglages",22,130,w-44,white);
             card(ren,font,22,184,w-44,140,"VERSION","0.4.0","Interface SDL2 tactile");
