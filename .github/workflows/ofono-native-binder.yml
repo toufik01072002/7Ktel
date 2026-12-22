@@ -23,8 +23,8 @@ jobs:
       - name: Install Alpine build dependencies
         run: |
           apk add --no-cache \
-            build-base binutils git pkgconf curl \
-            glib-dev dbus-dev ofono-dev \
+            build-base binutils git pkgconf curl autoconf automake libtool \
+            glib-dev dbus-dev dbus-glib-dev \
             libgbinder-dev libglibutil-dev
 
       - name: Build libgbinder-radio
@@ -35,6 +35,25 @@ jobs:
           cd /tmp/libgbinder-radio
           make release pkgconfig
           make install-dev
+
+      - name: Build the Sailfish oFono runtime and plugin ABI
+        run: |
+          set -eu
+          git clone https://github.com/sailfishos/ofono.git /tmp/ofono-sailfish
+          git -C /tmp/ofono-sailfish checkout 4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7
+          cd /tmp/ofono-sailfish/ofono
+          ./bootstrap
+          ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var \\
+            --disable-rilmodem --disable-isimodem --disable-qmimodem \\
+            --disable-atmodem --disable-phonesim --disable-udev \\
+            --disable-bluetooth --disable-sailfish-bt \\
+            --disable-sailfish-provision --disable-sailfish-pushforwarder \\
+            --disable-sailfish-access --disable-sailfish-debuglog \\
+            --disable-provision --disable-tools --disable-test
+          make -j2
+          make install
+          pkg-config --exists ofono
+          test -s /usr/include/ofono/plugin.h
 
       - name: Build Sailfish direct Binder telephony plugin
         run: |
