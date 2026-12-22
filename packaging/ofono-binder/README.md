@@ -127,6 +127,12 @@ or DNS. An absent `lshal` means service enumeration remains unverified.
 
 ## First installation and safety check
 
+The runtime also needs Alpine's `dbus`, `glib`, and `dbus-glib` packages:
+
+```sh
+apk add dbus glib dbus-glib
+```
+
 The artifact installs its libraries and oFono binary under `/usr/local`, so it
 does not overwrite Alpine's package-managed `/usr/lib` libraries. It also
 installs the Binder config, guarded OpenRC service, and read-only inventory
@@ -140,8 +146,8 @@ tar -xzf 7ktel-ofono-native-binder-aarch64.tar.gz -C /
 /usr/bin/7ktel-binder-inventory
 ```
 
-The inventory command only lists Binder nodes, existing radio processes and
-HIDL radio services. It does not open Samsung modem IPC nodes, start or stop
+The inventory command lists Binder nodes and existing radio processes, then
+uses the bundled `7ktel-binder-list` (libgbinder) to enumerate HIDL radio services. It does not open Samsung modem IPC nodes, start or stop
 radio processes, or alter networking.
 
 Do not start `ofono` yet. First review the inventory output and verify that
