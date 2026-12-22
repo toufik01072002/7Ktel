@@ -3,7 +3,7 @@
 name="oFono Binder telephony service"
 description="oFono cellular manager using the Android Radio Binder plugin"
 
-command="/usr/sbin/ofonod"
+command="/usr/local/sbin/ofonod"
 command_args="--nodetach"
 command_background=true
 pidfile="/run/ofono.pid"
