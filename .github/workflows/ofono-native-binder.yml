@@ -69,6 +69,8 @@ jobs:
             test -s "/src/direct-stage$plugindir/binderplugin.so"
             readelf -h "/src/direct-stage$plugindir/binderplugin.so" | grep -q AArch64
 
+            sh -n /src/packaging/ofono-binder/ofono.openrc
+            sh -n /src/packaging/ofono-binder/7ktel-binder-inventory
             mkdir -p /src/direct-stage/etc/ofono /src/direct-stage/etc/init.d /src/direct-stage/usr/bin /src/direct-stage/usr/share/7ktel
             install -m 0644 /src/packaging/ofono-binder/binder.conf /src/direct-stage/etc/ofono/binder.conf
             install -m 0755 /src/packaging/ofono-binder/ofono.openrc /src/direct-stage/etc/init.d/ofono
