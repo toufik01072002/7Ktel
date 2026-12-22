@@ -82,7 +82,9 @@ jobs:
           target=Alpine Linux 3.24 aarch64
           plugin=mer-hybris/ofono-binder-plugin
           plugin_commit=89e78ff2faec474510c995301dd4e6b0717d6613
-          libgbinder-radio_commit=4937906a3d5574333f285dd073a08ece028e9de1
+          sailfish_ofono_commit=4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7
+          libgbinder_commit=2e7b22216ee1004f00421ea33c16dc63218f32e3
+          libgbinder_radio_commit=4937906a3d5574333f285dd073a08ece028e9de1
           hardware_target=Samsung Galaxy A20 SM-A205W
           radio_hal=Android Radio HIDL (firmware inventory: 1.4)
           build_test=passed-if-workflow-succeeds
