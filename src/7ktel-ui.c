@@ -189,7 +189,7 @@ int main(int argc,char **argv) {
     char sim_state[32]="unknown",sim_source[32]="offline",sim_hardware[8]="false";
     char sim_detect[16]="unknown";
     char runtime_binder[24]="--/3",runtime_ipc[24]="--/2";
-    char sim_test_message[112]="Touchez Actualiser pour interroger le service radio";
+    char sim_test_message[112]="Signal SIM brut en attente de lecture";
     char ipv4[KTEL_DATA_IPV4_MAX+1u]="--",ipv6[KTEL_DATA_IPV6_MAX+1u]="--";
     char data_control[24]="unavailable",data_control_message[96]="";
     int data_backend_available=0;
@@ -372,9 +372,10 @@ int main(int argc,char **argv) {
             label(ren,font,"INFORMATIONS DE LA CARTE",22,430,w-44,white);
             card(ren,font,22,478,w-44,126,"ETAT",ktel_sim_ui_label(sim_state),
                  "Etat communique par le service 7Ktel");
-            card(ren,font,22,620,w-44,126,"LECTURE MATERIELLE",
-                 strcmp(sim_hardware,"true")==0 ? "Disponible" : "Non disponible",
-                 "Aucune donnee SIM inventee");
+            card(ren,font,22,620,w-44,126,"SIGNAL SYSFS",
+                 sim_detect[0] == '1' ? "Valeur 1" :
+                 (sim_detect[0] == '0' ? "Valeur 0" : "Indisponible"),
+                 "Lecture seule - polarite non confirmee");
             rect(ren,22,790,w-44,90,35,82,115);
             label(ren,font,"ACTUALISER L'ETAT DE LA CARTE SIM",42,818,w-84,white);
             label(ren,font,sim_test_message,22,910,w-44,muted);
