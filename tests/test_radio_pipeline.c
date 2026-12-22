@@ -43,12 +43,14 @@ int main(void)
     struct ktel_router *router = ktel_router_create();
     struct ktel_dispatcher *dispatcher;
     struct ktel_sipc5_rx *rx;
+    struct ktel_sipc5_rx_stats stats;
     struct ktel_radio_snapshot snapshot = {0};
     uint8_t registration[11] = {0};
     uint8_t serving[11] = {0};
     uint8_t stream[128];
     size_t first_len;
     size_t second_len;
+    size_t total_len;
 
     assert(router != NULL);
     dispatcher = ktel_dispatcher_create(router);
@@ -71,10 +73,15 @@ int main(void)
                          stream, sizeof(stream));
     second_len = make_fmt(0x03, serving, sizeof(serving),
                           stream + first_len, sizeof(stream) - first_len);
+    total_len = first_len + second_len;
 
-    assert(ktel_sipc5_rx_feed(rx, stream, first_len + second_len) ==
-           (int)(first_len + second_len));
+    /* Exercise stream reassembly when the first SIPC5 header is split. */
+    assert(ktel_sipc5_rx_feed(rx, stream, 3) == 3);
+    assert(ktel_router_queued_messages(router, KTEL_ROUTE_FMT) == 0);
+    assert(ktel_sipc5_rx_feed(rx, stream + 3, total_len - 3) ==
+           (int)(total_len - 3));
     assert(ktel_router_queued_messages(router, KTEL_ROUTE_FMT) == 2);
+
     assert(ktel_dispatcher_dispatch_one(dispatcher, KTEL_ROUTE_FMT) == 0);
     assert(snapshot.registration_valid);
     assert(snapshot.registration == KTEL_REG_REGISTERED);
@@ -86,9 +93,16 @@ int main(void)
     assert(snapshot.sequence == 2);
     assert(ktel_dispatcher_delivered(dispatcher, KTEL_ROUTE_FMT) == 2);
 
+    assert(ktel_sipc5_rx_get_stats(rx, &stats) == 0);
+    assert(stats.bytes_in == total_len);
+    assert(stats.messages_decoded == 2);
+    assert(stats.messages_routed == 2);
+    assert(stats.decode_errors == 0);
+    assert(stats.route_errors == 0);
+
     ktel_sipc5_rx_destroy(rx);
     ktel_dispatcher_destroy(dispatcher);
     ktel_router_destroy(router);
-    puts("SIPC5-to-radio pipeline tests: PASS");
+    puts("SIPC5-to-radio fragmented pipeline tests: PASS");
     return 0;
 }
