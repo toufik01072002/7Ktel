@@ -11,6 +11,10 @@ struct ktel_radio_snapshot {
     enum ktel_network_registration registration;
     enum ktel_radio_technology technology;
     char plmn[KTEL_RADIO_PLMN_MAX + 1u];
+    char operator_name[64];
+    unsigned int signal_percent;
+    int operator_name_valid;
+    int signal_valid;
     int registration_valid;
     int technology_valid;
     int plmn_valid;
