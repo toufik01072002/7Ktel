@@ -1,0 +1,26 @@
+#!/sbin/openrc-run
+
+name="oFono Binder telephony service"
+description="oFono cellular manager using the Android Radio Binder plugin"
+
+command="/usr/sbin/ofonod"
+command_args="--nodetach"
+command_background=true
+pidfile="/run/ofono.pid"
+command_user="root:root"
+
+depend() {
+    need dbus
+    after modules
+}
+
+start_pre() {
+    if [ ! -c /dev/hwbinder ]; then
+        eerror "Missing /dev/hwbinder; Android radio compatibility runtime is not ready"
+        return 1
+    fi
+    if [ ! -r /etc/ofono/binder.conf ]; then
+        eerror "Missing /etc/ofono/binder.conf"
+        return 1
+    fi
+}
