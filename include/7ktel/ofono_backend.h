@@ -1,0 +1,21 @@
+#ifndef SEVENKTEL_OFONO_BACKEND_H
+#define SEVENKTEL_OFONO_BACKEND_H
+
+#include "7ktel/sim.h"
+
+struct ktel_sim_service;
+
+struct ktel_ofono_backend {
+    void *connection;
+    char modem_path[128];
+    long next_retry;
+};
+
+enum ktel_sim_status ktel_ofono_map_sim_status(
+    int present, const char *pin_required, const char *imsi);
+
+int ktel_ofono_backend_refresh(struct ktel_ofono_backend *backend,
+                               struct ktel_sim_service *sim_service);
+void ktel_ofono_backend_cleanup(struct ktel_ofono_backend *backend);
+
+#endif
