@@ -8,7 +8,7 @@
 #include "7ktel/data_state.h"
 #include "7ktel/sim_ui.h"
 
-enum page { HOME, DATA, SIM, SETTINGS, APN_EDIT };
+enum page { HOME, PHONE, DATA, SIM, SETTINGS, APN_EDIT };
 static const char *fonts[] = {
     "/usr/share/fonts/ttf-dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/dejavu/DejaVuSans.ttf",
@@ -195,6 +195,7 @@ static void card(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,
 int main(int argc,char **argv) {
     SDL_Window *win; SDL_Renderer *ren; TTF_Font *font; SDL_Event ev;
     enum page current=HOME; int running=1,w=720,h=1560; Uint32 refresh=0;
+    char dial_number[40]="";
     char edit_name[KTEL_APN_NAME_MAX+1u]="", edit_apn[KTEL_APN_VALUE_MAX+1u]="";
     char edit_user[KTEL_APN_USER_MAX+1u]="", edit_password[KTEL_APN_PASSWORD_MAX+1u]="";
     char edit_message[96]=""; enum ktel_apn_auth edit_auth=KTEL_APN_AUTH_NONE; int edit_field=0;
@@ -246,8 +247,8 @@ int main(int argc,char **argv) {
             else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_ESCAPE) {
                 if(current==APN_EDIT) { current=DATA; SDL_StopTextInput(); } else running=0;
             }
-            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT && current!=APN_EDIT) current=(enum page)((current+1)%4);
-            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) current=(enum page)((current+3)%4);
+            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_RIGHT && current!=APN_EDIT) current=(enum page)((current+1)%5);
+            else if(ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_LEFT && current!=APN_EDIT) current=(enum page)((current+4)%5);
             if(current==DATA && y>=1080 && y<1160) {
                 if (!data_backend_available ||
                     (strcmp(data_control,"enabled") != 0 &&
@@ -262,6 +263,15 @@ int main(int argc,char **argv) {
                              "Echec de commande - etat non confirme");
                     refresh=0;
                 }
+            } else if(current==PHONE && y>=470 && y<1010 && x>=22 && x<w-22) {
+                static const char *keys[12]={"1","2","3","4","5","6","7","8","9","*","0","#"};
+                int col=(x-22)*3/(w-44); int row=(y-470)/135; int k=row*3+col;
+                if(col>=0 && col<3 && row>=0 && row<4 && k<12) {
+                    size_t n=strlen(dial_number);
+                    if(n+1<sizeof(dial_number)) { dial_number[n]=keys[k][0]; dial_number[n+1]='\\0'; }
+                }
+            } else if(current==PHONE && y>=1020 && y<1100) {
+                size_t n=strlen(dial_number); if(n) dial_number[n-1]='\\0';
             } else if(current==SIM && y>=790 && y<880) {
                 refresh=0;
                 sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
@@ -297,7 +307,7 @@ int main(int argc,char **argv) {
                 ktel_apn_profile_clear_secrets(&p);
             } else if(current==APN_EDIT && y>=1170 && y<1250) {
                 memset(edit_password,0,sizeof(edit_password)); current=DATA; SDL_StopTextInput();
-            } else if(y>=h-92 && x>=0 && current!=APN_EDIT) current=(enum page)((x*4)/w);
+            } else if(y>=h-92 && x>=0 && current!=APN_EDIT) current=(enum page)((x*5)/w);
         }
         if(SDL_GetTicks()-refresh>5000) {
             char response[KTEL_CLIENT_RESPONSE_MAX];
@@ -334,6 +344,21 @@ int main(int argc,char **argv) {
             rect(ren,22,690,w-44,100,35,48,67);
             label(ren,font,daemon_text,40,710,w-80,muted);
             label(ren,font,"Source radio : SIPC FMT en attente de trames",40,748,w-80,muted);
+        } else if(current==PHONE) {
+            label(ren,font,"Telephone",22,130,w-44,white);
+            rect(ren,22,180,w-44,112,27,43,64);
+            label(ren,font,dial_number[0]?dial_number:"Saisir un numero",42,216,w-84,white);
+            { static const char *keys[12]={"1","2","3","4","5","6","7","8","9","*","0","#"}; int k;
+              for(k=0;k<12;k++) { int col=k%3; int row=k/3; int bx=22+col*(w-44)/3; int bw=(w-44)/3-8; int by=470+row*135;
+                rect(ren,bx+4,by,bw,112,35,52,73);
+                label(ren,font,keys[k],bx+4,by+32,bw,white);
+              }
+            }
+            rect(ren,22,1020,w-44,78,55,65,82);
+            label(ren,font,"EFFACER LE DERNIER CHIFFRE",42,1044,w-84,white);
+            rect(ren,22,1120,w-44,82,48,48,55);
+            label(ren,font,"APPELS VOCAUX NON DISPONIBLES",42,1146,w-84,white);
+            label(ren,font,"Backend d'appel non raccorde - aucun appel ne sera lance.",24,1220,w-48,muted);
         } else if(current==DATA) {
             label(ren,font,"Gestion des donnees mobiles",22,130,w-44,white);
             card(ren,font,22,178,w-44,142,"SESSION MOBILE",session_state,"Etat fourni par le service 7Ktel");
@@ -409,8 +434,8 @@ int main(int argc,char **argv) {
             card(ren,font,22,340,w-44,140,"ENTREES","Tactile + clavier","Fleches gauche/droite, Echap");
         }
         rect(ren,0,h-92,w,92,18,28,43);
-        { const char *tabs[4]={"Accueil","Donnees","SIM","Reglages"}; int i;
-          for(i=0;i<4;i++) label(ren,font,tabs[i],i*w/4+8,h-58,w/4-16,
+        { const char *tabs[5]={"Accueil","Tel.","Donnees","SIM","Reglages"}; int i;
+          for(i=0;i<5;i++) label(ren,font,tabs[i],i*w/5+6,h-58,w/5-12, 
             current==i?(SDL_Color){105,190,255,255}:muted); }
         SDL_RenderPresent(ren); SDL_Delay(30);
     }
