@@ -294,7 +294,7 @@ int main(int argc,char **argv) {
             data_backend_available=data_control_status(data_control,sizeof(data_control));
             sim_status(sim_state,sizeof(sim_state),sim_source,sizeof(sim_source),
                         sim_hardware,sizeof(sim_hardware),runtime_binder,sizeof(runtime_binder),
-                        runtime_ipc,sizeof(runtime_ipc));
+                        runtime_ipc,sizeof(runtime_ipc),sim_detect,sizeof(sim_detect));
             refresh=SDL_GetTicks();
         }
         rect(ren,0,0,w,h,12,19,30);
