@@ -105,6 +105,14 @@ assert '"profile_state":"ready"' in data, data
 assert '"apn":"internet.example"' in data, data
 assert '"auth":"pap"' in data, data
 assert "test-user" not in data and secret.decode() not in data, data
+data = request(b"7KTEL/1 radio-status\n")
+assert '"registration":"unknown"' in data, data
+assert '"technology":"unknown"' in data, data
+assert '"plmn":null' in data, data
+assert '"operator_name":null' in data, data
+assert '"signal_dbm":null' in data, data
+assert '"radio_source":"unavailable"' in data, data
+assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 data-status\n")
 assert '"registration":"unknown"' in data, data
 assert '"technology":"unknown"' in data, data
@@ -159,7 +167,7 @@ assert '"empty":true' in data, data
 assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 dispatch-stats\n")
 assert '"dispatcher":"ready"' in data, data
-assert '"fmt":{"registered":false,"delivered":0}' in data, data
+assert '"fmt":{"registered":true,"delivered":0}' in data, data
 assert '"data":{"registered":false,"delivered":0}' in data, data
 assert '"hardware_access":false' in data, data
 data = request(b"7KTEL/1 enable-modem\n")
