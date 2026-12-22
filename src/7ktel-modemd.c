@@ -172,7 +172,7 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
             "\"version\":\"" VERSION "\",\"mode\":\"%s\","
             "\"hardware_access\":%s,\"transport\":\"%s\","
             "\"sim_source\":\"%s\",\"physical_detect\":\"%s\",\"physical_detect_source\":\"sysfs\"}\n",
-             "offline", "false", "sysfs_readonly",
+             "offline", "false", "unavailable",
             ktel_sim_service_source(sim_service),
             sim_detect_value == 0 ? "0" : sim_detect_value == 1 ? "1" : "unknown");
         if (n > 0 && (size_t)n < sizeof(daemon_status_json))
