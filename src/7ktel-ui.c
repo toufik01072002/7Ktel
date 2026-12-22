@@ -185,7 +185,7 @@ static void radio_status(char *registration,size_t reg_cap,char *technology,size
     json_field(response,"radio_source",source,source_cap,"unavailable");
     if (strcmp(source,"ofono-dbus") == 0)
         snprintf(source,source_cap,"oFono Binder");
-    json_field(response,"operator_name",operator_name,operator_cap,"--");
+    json_value_field(response,"operator_name",operator_name,operator_cap,"--");
     json_value_field(response,"signal_percent",signal,signal_cap,"--");
     if (strcmp(plmn,"null") == 0) snprintf(plmn,plmn_cap,"--");
     if (strcmp(operator_name,"null") == 0) snprintf(operator_name,operator_cap,"--");
