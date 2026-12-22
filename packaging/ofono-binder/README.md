@@ -1,83 +1,87 @@
-# oFono Binder transport build for Alpine / SM-A205W
+# oFono Binder telephony stack — Alpine / SM-A205W
 
-## Selected integration path
+## Selected backend
 
-The selected path follows the SailfishOS modem call chain:
+Use the current SailfishOS direct Binder modem plugin:
 
-```
-oFono RIL driver
-    -> libgrilio
-    -> ofono-ril-binder-plugin
-    -> libgbinder-radio
-    -> libgbinder
-    -> Android Radio HIDL
-```
+- Upstream: https://github.com/mer-hybris/ofono-binder-plugin
+- Pinned source: `89e78ff2faec474510c995301dd4e6b0717d6613`
+- Android interface family: `android.hardware.radio@1.x::IRadio` over HIDL
+- Radio support library: `libgbinder-radio`
+- Binder transport: `libgbinder`
 
-The target firmware inventory for SM-A205W identifies Android Radio HIDL
-services, including IRadio 1.4. This is the matching Android-HAL generation
-for the Binder transport approach documented by SailfishOS for Android BSP
-8 and newer.
+The plugin replaces the classic oFono RIL driver and implements the modem
+features directly against Android IRadio. This is the chosen integration for
+the A205W Android 11 HIDL radio service. The older
+`ofono-ril-binder-plugin` is a separate transport adapter for oFono's classic
+RIL driver; it is retained only as a reference build and is not the selected
+A205W backend.
+
+## Alpine-specific system adapter
+
+The upstream plugin defaults to Sailfish MCE for battery, charger and display
+state. Alpine 3.24 does not provide the matching `libmce-glib` API, so 7Ktel
+supplies `binder_system_alpine.c` and builds the plugin with
+`SYSTEM=alpine`.
+
+That adapter reads only:
+- `/sys/class/power_supply/*/type`
+- `/sys/class/power_supply/*/capacity`
+- `/sys/class/power_supply/*/online`
+- `/sys/class/backlight/*/bl_power`
+- `/sys/class/backlight/*/brightness`
+
+It reports battery, charger and display state to the plugin's existing
+internal event interface. It does not access modem IPC, change network
+configuration, or control the display.
 
 ## Reproducible source pins
 
-- libgrilio: `sailfishos/libgrilio`
-  commit `014c4cdd0feb17c3d723dde90dbd9ad7376798dc`
-- libgbinder-radio: `mer-hybris/libgbinder-radio`
-  commit `4937906a3d5574333f285dd073a08ece028e9de1`
-- ofono-ril-binder-plugin: `mer-hybris/ofono-ril-binder-plugin`
-  commit `37d407ac30d56b9e914326a8bf5ba46d6b37df00`
-- Sailfish oFono RIL constants header: `sailfishos/ofono`
-  commit `4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7`
-
-Alpine v3.24 provides oFono development files, libgbinder and libglibutil.
-It does not provide libgrilio or libgbinder-radio in the aarch64 community
-repository, so the workflow builds those two libraries from pinned sources.
+- `mer-hybris/ofono-binder-plugin`:
+  `89e78ff2faec474510c995301dd4e6b0717d6613`
+- `mer-hybris/libgbinder-radio`:
+  `4937906a3d5574333f285dd073a08ece028e9de1`
+- Alpine v3.24 packages: `ofono-dev`, `libgbinder-dev`,
+  `libglibutil-dev`, `glib-dev`, `dbus-dev`.
 
 ## Build
 
-GitHub Actions workflow:
-`.github/workflows/ofono-binder-build.yml`
+Workflow: `.github/workflows/ofono-native-binder.yml`
 
-The workflow builds inside Alpine 3.24 and checks that both produced shared
-objects are AArch64 ELF files. It publishes
-`7ktel-ofono-binder-alpine-aarch64` as a workflow artifact.
+The workflow compiles the AArch64 plugin in Alpine 3.24, runs the upstream
+plugin unit tests and verifies the resulting ELF architecture. If successful,
+it publishes `7ktel-ofono-native-binder-alpine-aarch64`.
 
-Expected staged files:
+Expected plugin:
+`/usr/lib/ofono/plugins/binderplugin.so` (the exact directory is taken from
+the installed oFono pkg-config metadata).
 
-- `/usr/lib/ofono/plugins/rilbinderplugin.so`
-- `/usr/lib/libgrilio-binder.so.1.2.8`
-
-The build uses Alpine's `ofono-dev` headers plus the pinned Sailfish RIL constants
-header, which is not exported by Alpine's development package. This only fills
-the missing compile-time constants header; it does not replace Alpine's oFono
-runtime or prove binary compatibility with the Sailfish oFono fork.
-
-The artifact is a build-validation package, not a ready-to-run modem stack.
-The exact oFono plugin ABI, dynamic dependencies and runtime configuration
-must still be validated before installation on the phone.
+This is a compile/test artifact, not yet a phone-installable radio stack.
+Alpine's stock `ofono-dev` is used for compile-time headers; runtime
+compatibility with the Sailfish oFono fork and its plugin ABI must be checked
+before enabling the service.
 
 ## A205W runtime gates
 
-1. Verify that the running Eureka kernel exposes Binder and HwBinder support.
-2. Verify the actual HIDL radio service instance and its permissions using
-   read-only Binder service inspection.
-3. Confirm that the installed oFono build contains the RIL driver ABI expected
-   by the plugin.
-4. Configure the Binder transport for the verified HIDL instance only.
-5. Validate modem enumeration and read-only SIM state before enabling
-   mutating radio operations.
+1. Verify Binder and HwBinder support in the running Eureka kernel.
+2. Read-only enumerate the actual HIDL radio service instance and permissions.
+3. Build/install the matching Sailfish oFono runtime and this plugin as one
+   ABI-matched set; do not mix an unverified stock oFono daemon with a fork-only
+   plugin ABI.
+4. Confirm that only the Samsung vendor radio stack owns modem IPC.
+5. Verify modem enumeration and read-only SIM state before enabling any
+   mutating operation.
 
-Do not start another `cbd` or `rild` process, do not install a competing
-IRadio response callback, and do not open `/dev/umts_ipc0` or
-`/dev/umts_ipc1` from 7Ktel. The Samsung vendor radio stack remains the
-single modem owner in this architecture.
+The Samsung RIL remains the only owner of `/dev/umts_ipc0` and
+`/dev/umts_ipc1`. 7Ktel must not open those nodes or install a competing
+IRadio response callback. Do not start another `cbd` or `rild` process.
 
 No routes, DNS settings, rmnet interface state, boot partitions, recovery
-partition or vbmeta are changed by this build workflow.
+partition or vbmeta are changed by the build workflow.
 
 ## Acceptance boundary
 
-A successful GitHub build proves only that the selected Binder transport
-components compile for Alpine aarch64. It does not prove that the A205W radio
-service can be reached from the Alpine runtime, nor that SIM, SMS, voice,
-VoLTE or packet-data operations work on the device.
+A successful build proves only that the Binder plugin compiles for Alpine
+aarch64 and its host unit tests pass. It does not prove radio service access,
+SIM readiness, SMS, voice, VoLTE, call audio or packet-data activation on the
+physical SM-A205W.
