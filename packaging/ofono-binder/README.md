@@ -63,8 +63,9 @@ it publishes `7ktel-ofono-native-binder-alpine-aarch64`.
 
 Expected files include the plugin `/usr/lib/ofono/plugins/binderplugin.so`,
 the matching runtime libraries, `/etc/ofono/binder.conf`, and the guarded
-OpenRC service `/etc/init.d/ofono`. The service is not enabled automatically
-and refuses to start unless `/dev/hwbinder` and the Binder configuration exist.
+OpenRC service `/etc/init.d/ofono`. The service is not enabled automatically. At start it creates the dedicated
+`radio:radio` system account and refuses to start unless `/dev/hwbinder`
+and the Binder configuration exist.
 
 This is a compile/test artifact, not yet a phone-installable radio stack.
 The Sailfish oFono runtime and plugin are built from pinned, ABI-matched
