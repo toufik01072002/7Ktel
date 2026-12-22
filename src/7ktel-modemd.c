@@ -400,13 +400,16 @@ static void reply(int fd, const char *request, const char *apn_profile_path, con
 }
 
 
-static void refresh_sim_backend(void)
+static void refresh_sim_backend(struct ktel_sim_service *sim_service)
 {
     int value = -1;
-    if (ktel_sim_sysfs_read_detect(SIM_DETECT_PATH, &value) == 0)
+    if (ktel_sim_sysfs_read_detect(SIM_DETECT_PATH, &value) == 0) {
         sim_detect_value = value;
-    else
+        (void)ktel_sim_service_apply_physical_detect(sim_service, value);
+    } else {
         sim_detect_value = -1;
+        ktel_sim_service_backend_unavailable(sim_service);
+    }
 }
 
 static int remaining_ms(const struct timespec *deadline)
@@ -553,10 +556,11 @@ static int serve(const char *path, const char *lock_path, const char *apn_profil
     fprintf(stderr, "7ktel-modemd %s API v%s on %s (read-only SIM detect sysfs polling; modem IPC disabled)\n",
             VERSION, API_VERSION, path);
 
+    refresh_sim_backend(&sim_service);
     while (!stopping) {
         struct pollfd listener = { .fd = server, .events = POLLIN };
         int poll_result = poll(&listener, 1, 1000);
-        refresh_sim_backend();
+        refresh_sim_backend(&sim_service);
         while (ktel_dispatcher_dispatch_one(dispatcher, KTEL_ROUTE_FMT) == 0) { }
         if (poll_result == 0) continue;
         if (poll_result < 0) {
