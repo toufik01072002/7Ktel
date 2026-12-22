@@ -15,90 +15,62 @@ permissions:
 jobs:
   build-aarch64:
     runs-on: ubuntu-24.04-arm
-    container:
-      image: alpine:3.24
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Alpine build dependencies
+      - name: Build complete Alpine AArch64 oFono Binder stack
         run: |
-          apk add --no-cache \
-            build-base binutils git pkgconf curl autoconf automake libtool \
-            glib-dev dbus-dev dbus-glib-dev \
-            libgbinder-dev libglibutil-dev
+          docker run --rm --platform linux/arm64 -v "$PWD:/src" -w /src alpine:3.24 sh -euxc '
+            apk add --no-cache build-base binutils git pkgconf curl autoconf automake libtool glib-dev dbus-dev dbus-glib-dev libgbinder-dev libglibutil-dev
 
-      - name: Build matching libglibutil headers and library
-        run: |
-          set -eu
-          git clone https://github.com/sailfishos/libglibutil.git /tmp/libglibutil
-          git -C /tmp/libglibutil checkout 200226596c201bb9e8a768284137c3ed33e2303f
-          cd /tmp/libglibutil
-          make release pkgconfig
-          make install-dev
-          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
+            git clone https://github.com/sailfishos/libglibutil.git /tmp/libglibutil
+            git -C /tmp/libglibutil checkout 200226596c201bb9e8a768284137c3ed33e2303f
+            cd /tmp/libglibutil
+            make release pkgconfig
+            make install-dev
+            make install DESTDIR=/src/direct-stage
 
-      - name: Build compatible libgbinder
-        run: |
-          set -eu
-          git clone https://github.com/mer-hybris/libgbinder.git /tmp/libgbinder
-          git -C /tmp/libgbinder checkout 2e7b22216ee1004f00421ea33c16dc63218f32e3
-          cd /tmp/libgbinder
-          make release pkgconfig
-          make install-dev
-          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
+            git clone https://github.com/mer-hybris/libgbinder.git /tmp/libgbinder
+            git -C /tmp/libgbinder checkout 2e7b22216ee1004f00421ea33c16dc63218f32e3
+            cd /tmp/libgbinder
+            make release pkgconfig
+            make install-dev
+            make install DESTDIR=/src/direct-stage
 
-      - name: Build libgbinder-radio
-        run: |
-          set -eu
-          git clone https://github.com/mer-hybris/libgbinder-radio.git /tmp/libgbinder-radio
-          git -C /tmp/libgbinder-radio checkout 4937906a3d5574333f285dd073a08ece028e9de1
-          cd /tmp/libgbinder-radio
-          make release pkgconfig
-          make install-dev
-          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
+            git clone https://github.com/mer-hybris/libgbinder-radio.git /tmp/libgbinder-radio
+            git -C /tmp/libgbinder-radio checkout 4937906a3d5574333f285dd073a08ece028e9de1
+            cd /tmp/libgbinder-radio
+            make release pkgconfig
+            make install-dev
+            make install DESTDIR=/src/direct-stage
 
-      - name: Build the Sailfish oFono runtime and plugin ABI
-        run: |
-          set -eu
-          git clone https://github.com/sailfishos/ofono.git /tmp/ofono-sailfish
-          git -C /tmp/ofono-sailfish checkout 4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7
-          cd /tmp/ofono-sailfish/ofono
-          patch -p1 < "$GITHUB_WORKSPACE/packaging/ofono-binder/patches/0001-ofono-musl-libgen.patch"
-          ./bootstrap
-          ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-rilmodem --disable-isimodem --disable-qmimodem --disable-atmodem --disable-phonesim --disable-udev --disable-bluetooth --disable-sailfish-bt --disable-sailfish-provision --disable-sailfish-pushforwarder --disable-sailfish-access --disable-sailfish-debuglog --disable-provision --disable-tools --disable-test
-          make -j2
-          make install
-          make install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
-          pkg-config --exists ofono
-          test -s /usr/include/ofono/plugin.h
+            git clone https://github.com/sailfishos/ofono.git /tmp/ofono-sailfish
+            git -C /tmp/ofono-sailfish checkout 4b07c0ce1ac69a5cb833ed69a2558bc56c317cf7
+            cd /tmp/ofono-sailfish/ofono
+            patch -p1 < /src/packaging/ofono-binder/patches/0001-ofono-musl-libgen.patch
+            ./bootstrap
+            ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-rilmodem --disable-isimodem --disable-qmimodem --disable-atmodem --disable-phonesim --disable-udev --disable-bluetooth --disable-sailfish-bt --disable-sailfish-provision --disable-sailfish-pushforwarder --disable-sailfish-access --disable-sailfish-debuglog --disable-provision --disable-tools --disable-test
+            make -j2
+            make install
+            make install DESTDIR=/src/direct-stage
+            pkg-config --exists ofono
+            test -s /usr/include/ofono/plugin.h
 
-      - name: Build Sailfish direct Binder telephony plugin
-        run: |
-          set -eu
-          pkg-config --exists ofono libgbinder-radio libgbinder libglibutil
-          git clone https://github.com/mer-hybris/ofono-binder-plugin.git /tmp/ofono-binder-plugin
-          git -C /tmp/ofono-binder-plugin checkout 89e78ff2faec474510c995301dd4e6b0717d6613
-          cp "$GITHUB_WORKSPACE/packaging/ofono-binder/binder_system_alpine.c" /tmp/ofono-binder-plugin/src/binder_system_alpine.c
-          cd /tmp/ofono-binder-plugin
-          make SYSTEM=alpine release
-          make SYSTEM=alpine test
-          make SYSTEM=alpine install DESTDIR="$GITHUB_WORKSPACE/direct-stage"
-          plugin="$GITHUB_WORKSPACE/direct-stage/usr/lib/ofono/plugins/binderplugin.so"
-          test -s "$plugin"
-          readelf -h "$plugin" | grep -q 'AArch64'
+            pkg-config --exists ofono libgbinder-radio libgbinder libglibutil
+            git clone https://github.com/mer-hybris/ofono-binder-plugin.git /tmp/ofono-binder-plugin
+            git -C /tmp/ofono-binder-plugin checkout 89e78ff2faec474510c995301dd4e6b0717d6613
+            cp /src/packaging/ofono-binder/binder_system_alpine.c /tmp/ofono-binder-plugin/src/binder_system_alpine.c
+            cd /tmp/ofono-binder-plugin
+            make SYSTEM=alpine release
+            make SYSTEM=alpine test
+            make SYSTEM=alpine install DESTDIR=/src/direct-stage
+            plugindir="$(pkg-config --variable=plugindir ofono)"
+            test -s "/src/direct-stage$plugindir/binderplugin.so"
+            readelf -h "/src/direct-stage$plugindir/binderplugin.so" | grep -q AArch64
 
-      - name: Install conservative A205W Binder configuration
-        run: |
-          set -eu
-          mkdir -p direct-stage/etc/ofono
-          install -m 0644 packaging/ofono-binder/binder.conf direct-stage/etc/ofono/binder.conf
-          install -m 0755 packaging/ofono-binder/7ktel-binder-inventory direct-stage/usr/bin/7ktel-binder-inventory
-
-      - name: Record build manifest
-        run: |
-          set -eu
-          mkdir -p direct-stage/usr/share/7ktel
-          cat > direct-stage/usr/share/7ktel/ofono-native-binder-build.txt <<'EOF'
+            mkdir -p /src/direct-stage/etc/ofono /src/direct-stage/usr/share/7ktel
+            install -m 0644 /src/packaging/ofono-binder/binder.conf /src/direct-stage/etc/ofono/binder.conf
+            cat > /src/direct-stage/usr/share/7ktel/ofono-native-binder-build.txt <<EOF
           target=Alpine Linux 3.24 aarch64
           plugin=mer-hybris/ofono-binder-plugin
           plugin_commit=89e78ff2faec474510c995301dd4e6b0717d6613
@@ -108,16 +80,17 @@ jobs:
           libgbinder_radio_commit=4937906a3d5574333f285dd073a08ece028e9de1
           hardware_target=Samsung Galaxy A20 SM-A205W
           radio_hal=Android Radio HIDL (firmware inventory: 1.4)
-          build_test=passed-if-workflow-succeeds
           hardware_test=not-performed
-          initial_data_control=disabled_to_preserve_existing_rmnet0
           EOF
-          tar -czf 7ktel-ofono-native-binder-aarch64.tar.gz -C direct-stage .
-          sha256sum 7ktel-ofono-native-binder-aarch64.tar.gz
+            tar -czf /src/7ktel-ofono-native-binder-aarch64.tar.gz -C /src/direct-stage .
+            sha256sum /src/7ktel-ofono-native-binder-aarch64.tar.gz > /src/7ktel-ofono-native-binder-aarch64.sha256
+          '
 
-      - name: Upload build artifact
+      - name: Upload AArch64 telephony stack
         uses: actions/upload-artifact@v4
         with:
           name: 7ktel-ofono-native-binder-alpine-aarch64
-          path: 7ktel-ofono-native-binder-aarch64.tar.gz
+          path: |
+            7ktel-ofono-native-binder-aarch64.tar.gz
+            7ktel-ofono-native-binder-aarch64.sha256
           if-no-files-found: error
