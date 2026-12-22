@@ -72,6 +72,9 @@ Still in progress:
   libgbinder-radio, Sailfish oFono and `ofono-binder-plugin`.
 - The plugin uses the Alpine sysfs power-state adapter in
   `packaging/ofono-binder/binder_system_alpine.c`.
+- A read-only `7ktel-binder-inventory` command and its `7ktel-binder-list`
+  helper enumerate HIDL radio service names through libgbinder; they never
+  open Samsung `umts_ipc` nodes or change modem state.
 - The candidate A205W config expects one HIDL slot and disables oFono data
   control initially to protect the existing rmnet connection.
 - No Binder radio service has yet been reached on the physical A205W.
