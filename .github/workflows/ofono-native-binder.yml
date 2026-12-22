@@ -94,7 +94,7 @@ jobs:
           hardware_test=not-performed
           EOF
             tar -czf /src/7ktel-ofono-native-binder-aarch64.tar.gz -C /src/direct-stage .
-            cd /src && sha256sum 7ktel-ofono-native-binder-aarch64.tar.gz > 7ktel-ofono-native-binder-aarch64.sha256
+            cd /src && sha256sum 7ktel-ofono-native-binder-aarch64.tar.gz > 7ktel-ofono-native-binder-aarch64.sha256 && sha256sum -c 7ktel-ofono-native-binder-aarch64.sha256
           '
 
       - name: Upload AArch64 telephony stack
